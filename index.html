@@ -272,18 +272,21 @@ function vAjustes(){
   h+='<h3 style="margin:18px 0 6px">Motivos de pontos perdidos</h3><p class="note">O valor é sugerido ao escolher o motivo e pode ser mudado na hora.</p><table id="rsn"><tr><th>Motivo</th><th>Pontos</th><th></th></tr>'+reasons().map(rsRow).join('')+'</table><button type="button" class="ghost" data-addrsn style="margin-top:8px">+ Motivo</button>';
   h+='<div class="row" style="margin-top:14px"><button>Salvar ajustes</button></div></form>';
   const fam=S.fam||{};
-  h+='<h2 style="margin-top:20px">Família</h2><form id="fFam" class="card"><p class="note" style="margin-top:0">Um e-mail Google por linha. Pais marcam e editam; filhos só consultam.</p><label for="fmP">Pais</label><textarea id="fmP">'+esc((fam.parents||[S.email]).join('\n'))+'</textarea><label for="fmK" style="margin-top:10px">Filhos (só consulta)</label><textarea id="fmK">'+esc((fam.kids||[]).join('\n'))+'</textarea><div class="row" style="margin-top:10px"><button>Salvar família</button></div></form>';
+  h+='<h2 style="margin-top:20px" id="familia">Família</h2>'+reqCards()+'<form id="fFam" class="card"><p class="note" style="margin-top:0">Um e-mail por linha (Google ou o usado no cadastro com senha). Pais marcam e editam; filhos só consultam.</p><label for="fmP">Pais</label><textarea id="fmP">'+esc((fam.parents||[S.email]).join('\n'))+'</textarea><label for="fmK" style="margin-top:10px">Filhos (só consulta)</label><textarea id="fmK">'+esc((fam.kids||[]).join('\n'))+'</textarea><div class="row" style="margin-top:10px"><button>Salvar família</button></div></form>';
   h+='<h2>Dados</h2><div class="card"><p class="note" style="margin-top:0">Copie um backup de tudo, ou cole aqui um backup para importar (os itens com o mesmo código são substituídos).</p><div class="row"><button type="button" class="ghost" data-export>Copiar backup</button></div><form id="fImp" style="margin-top:10px"><textarea id="imJ" placeholder="Cole o backup aqui"></textarea><div class="row" style="margin-top:8px"><button>Importar</button></div></form></div>';
   h+='<div class="card row"><div class="grow">Conectado como <b>'+esc(S.email)+'</b></div><button class="ghost" data-logout>Sair</button></div>';
   return h;
 }
 
 const GLOGO='<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+const reqList=()=>Object.values(S.reqs||{}).filter(r=>r&&r.email).sort((a,b)=>(a.at||0)-(b.at||0));
+function reqCards(){return reqList().map(r=>'<div class="card" style="border:3px solid var(--sky)"><b>'+esc(r.name||r.email)+'</b> quer entrar no app<div class="note">'+esc(r.email)+'</div><div class="row" style="margin-top:8px"><button data-approve="'+esc(r.email)+'" data-role="parents">Aprovar como pai/mãe</button><button data-approve="'+esc(r.email)+'" data-role="kids">Aprovar como filho(a)</button><button class="ghost" data-approve="'+esc(r.email)+'" data-role="no">Recusar</button></div></div>').join('')}
 function authView(){
   if(S.auth==='setup')return '<div class="card"><h2>Falta configurar</h2><p>'+esc(S.setupMsg)+'</p><p class="note">Veja o passo a passo no arquivo LEIA-ME.</p></div>';
   if(S.auth==='loading')return '<p class="empty">Carregando…</p>';
-  if(S.auth==='denied')return '<div class="card" style="text-align:center"><h2>Sem acesso</h2><p>A conta <b>'+esc(S.email)+'</b> ainda não foi liberada. Peça para o pai ou a mãe adicionar este e-mail em Ajustes › Família.</p><button class="ghost" data-logout>Entrar com outra conta</button></div>';
-  return '<div class="card" style="text-align:center;padding:28px 16px"><h2>Bem-vindo!</h2><p>Entre com a sua conta Google para ver as atividades e a mesada.</p><button class="gbtn" data-login>'+GLOGO+'Entrar com Google</button>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'</div>';
+  if(S.auth==='denied')return '<div class="card" style="text-align:center"><h2>Pedido enviado</h2><p>A conta <b>'+esc(S.email)+'</b> ainda não faz parte da família. '+(S.reqSent?'Já avisamos os pais: assim que um deles aprovar no app, esta tela abre sozinha.':'Peça para o pai ou a mãe adicionar este e-mail em Ajustes › Família.')+'</p><button class="ghost" data-logout>Entrar com outra conta</button></div>';
+  if(S.auth==='verify')return '<div class="card" style="text-align:center"><h2>Confirme seu e-mail</h2><p>Enviamos um link de confirmação para <b>'+esc(S.email)+'</b>. Abra o e-mail (veja também o spam), toque no link e volte aqui.</p><div class="row" style="justify-content:center"><button data-verified>Já confirmei</button><button class="ghost" data-resend>Reenviar e-mail</button><button class="ghost" data-logout>Sair</button></div>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'</div>';
+  return '<div class="card" style="text-align:center;padding:28px 16px"><h2>Bem-vindo!</h2><p>Entre para ver as atividades e a mesada.</p><button class="gbtn" data-login>'+GLOGO+'Entrar com Google</button><p class="note" style="margin:18px 0 8px">ou use qualquer e-mail</p><form id="fLog" style="max-width:340px;margin:0 auto;text-align:left"><label for="lgE">E-mail</label><input id="lgE" type="email" autocomplete="email" required><label for="lgS" style="margin-top:8px">Senha</label><input id="lgS" type="password" autocomplete="current-password" minlength="6" required><div class="row" style="margin-top:12px"><button>Entrar</button><button type="button" class="ghost" data-signup>Criar conta</button></div><button type="button" class="ghost" data-forgot style="margin-top:8px;border:0;padding-left:0">Esqueci a senha</button></form>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'</div>';
 }
 function render(){
   header();
@@ -292,7 +295,7 @@ function render(){
   const el=document.getElementById('view');
   if(S.auth!=='in'){el.innerHTML=authView();return}
   if(!S.loaded){el.innerHTML='<p class="empty">Carregando…</p>';return}
-  el.innerHTML=({hoje:vHoje,mes:vMes,escola:vEscola,ajustes:vAjustes})[view]();
+  el.innerHTML=(!kid()&&view!=='ajustes'&&reqList().length?'<a href="#ajustes" class="card" style="display:block;text-decoration:none;color:inherit;border:3px solid var(--sky)"><b>'+reqList().length+' pedido(s) de acesso</b> · toque para aprovar</a>':'')+({hoje:vHoje,mes:vMes,escola:vEscola,ajustes:vAjustes})[view]();
 }
 
 /* events */
@@ -300,6 +303,10 @@ const V=document.getElementById('view');
 V.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if('login'in t.dataset){S.login&&S.login();return}
+  if('signup'in t.dataset||'forgot'in t.dataset){const f=document.getElementById('fLog');if(!f.lgE.value.trim()||('signup'in t.dataset&&f.lgS.value.length<6)){S.authErr='signup'in t.dataset?'Preencha o e-mail e uma senha de pelo menos 6 letras ou números.':'Escreva seu e-mail no campo acima.';render();return}S.emailAuth&&S.emailAuth('signup'in t.dataset?'signup':'forgot',f.lgE.value.trim(),f.lgS.value);return}
+  if('verified'in t.dataset){S.checkVerified&&S.checkVerified();return}
+  if('resend'in t.dataset){S.resend&&S.resend();return}
+  if(t.dataset.approve){S.approve&&S.approve(t.dataset.approve,t.dataset.role);return}
   if('logout'in t.dataset){S.logout&&S.logout();return}
   if('export'in t.dataset){const j=JSON.stringify({config:{main:S.cfg},activities:S.acts,subjects:S.subs,exams:S.exams,checks:S.checks,penalties:S.pens});
     (navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>note('Backup copiado. Cole num lugar seguro, como uma nota ou e-mail.'),()=>{document.getElementById('imJ').value=j;note('Não deu para copiar sozinho: o backup está na caixa abaixo.')});return}
@@ -344,6 +351,7 @@ V.addEventListener('submit',e=>{
     const old=f.dataset.id;const id=old||'p'+Date.now().toString(36);
     const data=old?{...S.pens[old],points:p,reason:f.r.value,note:f.n.value.trim()}:{date:S.day,points:p,reason:f.r.value,note:f.n.value.trim(),at:Date.now()};S.openPen=null;
     S.pens[id]=data;render();write('penalties/'+id,()=>S.db.doc('penalties/'+id).set(data));
+  }else if(f.id==='fLog'){S.emailAuth&&S.emailAuth('login',f.lgE.value.trim(),f.lgS.value);
   }else if(f.id==='fFam'){
     const L=v=>[...new Set(v.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(x=>x.includes('@')))];
     const parents=L(f.fmP.value),kids=L(f.fmK.value);
@@ -393,6 +401,23 @@ render();
   S.login=async()=>{S.authErr='';const pr=new AU.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
     try{await AU.signInWithPopup(auth,pr)}catch(e){if(/popup|operation-not-supported/.test(e.code||''))AU.signInWithRedirect(auth,pr);else if(e.code!=='auth/cancelled-popup-request'&&e.code!=='auth/popup-closed-by-user'){S.authErr='Não deu para entrar ('+(e.code||'erro')+').';render()}}};
   S.logout=()=>{AU.signOut(auth).then(()=>location.reload())};
+  const ERR={'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'Não existe conta com este e-mail. Toque em Criar conta.','auth/email-already-in-use':'Este e-mail já tem conta. Toque em Entrar (ou Esqueci a senha).','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'Este e-mail não parece válido.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.','auth/operation-not-allowed':'O login por e-mail ainda não foi ativado no Firebase.'};
+  const msg=e=>ERR[e&&e.code]||'Não deu certo ('+((e&&e.code)||'erro')+').';
+  S.emailAuth=async(mode,em,pw)=>{S.authErr='';
+    try{
+      if(mode==='forgot'){await AU.sendPasswordResetEmail(auth,em);S.authErr='Se existir uma conta com '+em+', enviamos um link para criar uma nova senha.';render();return}
+      if(mode==='signup'){const c=await AU.createUserWithEmailAndPassword(auth,em,pw);await AU.sendEmailVerification(c.user);return}
+      await AU.signInWithEmailAndPassword(auth,em,pw);
+    }catch(e){S.authErr=msg(e);render()}};
+  S.resend=async()=>{try{await AU.sendEmailVerification(auth.currentUser);S.authErr='E-mail reenviado.'}catch(e){S.authErr=msg(e)}render()};
+  S.checkVerified=async()=>{const u=auth.currentUser;if(!u)return;await u.reload();if(u.emailVerified){await u.getIdToken(true);gate(u)}else{S.authErr='Ainda não aparece como confirmado. Toque no link do e-mail e tente de novo.';render()}};
+  S.approve=async(em,role)=>{
+    const f=S.fam||{parents:[S.email],kids:[]};const parents=(f.parents||[]).filter(x=>x!==em),kids=(f.kids||[]).filter(x=>x!==em);
+    if(role==='parents')parents.push(em);else if(role==='kids')kids.push(em);
+    if(role!=='no')await write('family/access',()=>S.db.doc('family/access').set({parents,kids}));
+    write('requests/'+em,()=>S.db.doc('requests/'+em).delete());
+    note(role==='no'?'Pedido recusado.':'Acesso liberado!');};
+  let unsubReq=null;
   let started=false,unsubFam=null;
   const start=()=>{
     if(started)return;started=true;const db=S.db;
@@ -403,16 +428,26 @@ render();
     db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():{};ready();render()},err);
     coll('activities','acts');coll('subjects','subs');coll('exams','exams');coll('checks','checks');coll('penalties','pens');
   };
-  AU.onAuthStateChanged(auth,u=>{
-    if(!u){S.auth='out';render();return}
-    S.email=(u.email||'').toLowerCase();S.auth='loading';render();
+  const gate=u=>{
+    S.email=(u.email||'').toLowerCase();
+    if(!u.emailVerified){S.auth='verify';render();return}
+    S.auth='loading';render();
     if(unsubFam)return;
     unsubFam=S.db.doc('family/access').onSnapshot(s=>{
       const d=s.exists?s.data():null;S.fam=d;
       const P=(d&&d.parents)||[],K=(d&&d.kids)||[];
-      if(!d){S.canWrite=true}else if(P.includes(S.email)){S.canWrite=true}else if(K.includes(S.email)){S.canWrite=false}else{S.auth='denied';render();return}
-      S.auth='in';start();render();
+      if(!d){S.canWrite=true}else if(P.includes(S.email)){S.canWrite=true}else if(K.includes(S.email)){S.canWrite=false}else{
+        S.auth='denied';render();
+        if(!S.reqSent){S.reqSent=true;S.db.doc('requests/'+S.email).set({email:S.email,name:u.displayName||'',at:Date.now()}).then(()=>render(),()=>{S.reqSent=false;render()})}
+        return}
+      const wasDenied=S.auth==='denied';S.auth='in';start();render();
+      if(S.canWrite&&!unsubReq)unsubReq=S.db.collection('requests').onSnapshot(r=>{const o={};r.docs.forEach(x=>o[x.id]=x.data());S.reqs=o;render()},()=>{});
+      if(wasDenied)S.db.doc('requests/'+S.email).delete().catch(()=>{});
     },e=>{S.auth='denied';render()});
+  };
+  AU.onAuthStateChanged(auth,u=>{
+    if(!u){S.auth='out';render();return}
+    gate(u);
   });
   AU.getRedirectResult(auth).catch(e=>{S.authErr='Não deu para entrar ('+(e.code||'erro')+').';render()});
 })();

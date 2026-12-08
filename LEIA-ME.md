@@ -19,7 +19,7 @@ Este é o app em formato PWA. Ele se instala no celular como um aplicativo, abre
 ## Parte 1: criar o Firebase (uns 10 minutos)
 
 1. Entre em **https://console.firebase.google.com** com a sua conta Google e clique em **Criar projeto**. Dê um nome, por exemplo `mesada`. O Google Analytics pode ficar desligado.
-2. No menu da esquerda, abra **Criação › Authentication › Vamos começar**. Na aba **Método de login**, escolha **Google**, ative e salve.
+2. No menu da esquerda, abra **Criação › Authentication › Vamos começar**. Na aba **Método de login**, ative **Google** e também **E-mail/senha** (só a primeira chave; o "link de e-mail" pode ficar desligado). Assim dá para entrar com conta Google ou com qualquer e-mail e senha.
 3. Abra **Criação › Firestore Database › Criar banco de dados**. Escolha o local `southamerica-east1 (São Paulo)` e o **modo de produção**.
 4. Ainda no Firestore, abra a aba **Regras**. Apague o que estiver lá e cole o conteúdo do arquivo `firestore.rules`. Troque `SEU_EMAIL@gmail.com` pelo seu e-mail Google, em letras minúsculas, e clique em **Publicar**.
 5. Clique na engrenagem **› Configurações do projeto**. Em **Seus apps**, clique no ícone **Web `</>`**, dê o nome `Mesada` e registre (não precisa marcar Hosting). Vai aparecer um bloco `firebaseConfig`: copie esses valores para o `config.js`, ou mande para o Claude que ele preenche para você. Esses dados não são senha: quem protege os dados são as regras do passo 4.
@@ -37,7 +37,8 @@ Este é o app em formato PWA. Ele se instala no celular como um aplicativo, abre
 
 1. Abra o endereço do app e toque em **Entrar com Google** com a **sua** conta, a mesma que você colocou nas regras.
 2. Vá em **Ajustes › Dados**, cole o conteúdo de `backup-2026-12-08.json` na caixa e toque em **Importar**. O Claude pode gerar um backup mais recente na hora da mudança, porque vocês continuam usando a versão do claude.ai até lá.
-3. Em **Ajustes › Família**, coloque o e-mail da sua esposa em **Pais** e o do Henrique em **Filhos**, um por linha, e salve.
+3. Quem entrar pela primeira vez e ainda não for da família vira um **pedido de acesso**: aparece um aviso para os pais, que aprovam com um toque (como pai/mãe ou como filho). Também dá para digitar os e-mails direto em **Ajustes › Família**.
+4. Em **Ajustes › Família**, coloque o e-mail da sua esposa em **Pais** e o do Henrique em **Filhos**, um por linha, e salve.
    - Pais marcam atividades, lançam provas e editam tudo.
    - Filhos só consultam: não veem botões nem a aba Ajustes.
    - O Henrique precisa de uma conta Google. Para menores de 13 anos, o Google pede uma conta criada pelo **Family Link**.
