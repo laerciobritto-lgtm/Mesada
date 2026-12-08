@@ -437,8 +437,8 @@ render();
       const P=(d&&d.parents)||[],K=(d&&d.kids)||[];
       if(!d){S.canWrite=true}else if(P.includes(S.email)){S.canWrite=true}else if(K.includes(S.email)){S.canWrite=false}else{
         S.auth='denied';render();
-        if(!S.claimTried){S.claimTried=true;S.db.doc('family/access').set({parents:[...P,S.email],kids:K.filter(x=>x!==S.email)}).catch(()=>{});return}
-        if(!S.reqSent){S.reqSent=true;S.db.doc('requests/'+S.email).set({email:S.email,name:u.displayName||'',at:Date.now()}).then(()=>render(),()=>{S.reqSent=false;render()})}
+        const sendReq=()=>{if(!S.reqSent){S.reqSent=true;S.db.doc('requests/'+S.email).set({email:S.email,name:u.displayName||'',at:Date.now()}).then(()=>render(),()=>{S.reqSent=false;render()})}};
+        if(!S.claimTried){S.claimTried=true;S.db.doc('family/access').set({parents:[...P,S.email],kids:K.filter(x=>x!==S.email)}).catch(sendReq)}else sendReq();
         return}
       const wasDenied=S.auth==='denied';S.auth='in';start();render();
       if(S.canWrite&&!unsubReq)unsubReq=S.db.collection('requests').onSnapshot(r=>{const o={};r.docs.forEach(x=>o[x.id]=x.data());S.reqs=o;render()},()=>{});
