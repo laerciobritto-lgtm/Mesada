@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mesada</title>
+<meta name="theme-color" content="#ffc93c">
+<meta name="description" content="Atividades, provas e mesada das crianças">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mesada">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: alegre, de criança, mas claro para os pais
+   IDEA: um cofrinho de vidro que vai enchendo de moedas ao longo do mês
+   PICTURE: o pote com moedas, nível = pontos ganhos / pontos possíveis
+   COLOUR and TYPE: amarelo-sol dominante, azul-céu de apoio, coral de destaque; Baloo 2 + Nunito
+   LAYOUT: faixa amarela com pote e valor, abas grandes, cartões de toque largos */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8e1,#141a3a);--card:light-dark(#ffffff,#1f2752);--ink:light-dark(#1d1a3a,#f4f1ff);--mute:light-dark(#5d5a78,#b9b6d8);
+--sun:#ffc93c;--sky:#2ec4f1;--coral:#ff5d73;--leaf:#2bb673;--line:light-dark(#efe3bf,#2f3870);--band:light-dark(#ffc93c,#2a2f6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,6vw,46px);text-wrap:balance}h2{font-size:26px;margin:0 0 12px}h3{font-size:19px}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(4vw,14px)}
+header{background:var(--band);padding:calc(22px + env(safe-area-inset-top)) 0 26px;border-bottom:6px solid var(--coral)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:16px;align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.amt{font-family:"Baloo 2";font-weight:800;font-size:clamp(40px,10vw,64px);line-height:1;margin:10px 0 4px;white-space:nowrap}
+.sub{color:light-dark(#4a3a00,#cfd2ff);font-weight:600}
+.brand{display:flex;align-items:center;gap:12px}.brand img{flex:none;width:56px;height:56px;border-radius:16px;border:3px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.tag{display:inline-block;background:var(--sun);color:#1d1a3a;border-radius:8px;padding:0 8px;font-size:13px;font-weight:800}
+.pill{display:inline-block;background:var(--card);border-radius:99px;padding:4px 12px;font-weight:800;margin:6px 6px 0 0;font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:8px}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:800;padding:10px 16px;border-radius:14px;min-height:44px}
+nav a.on{background:var(--sky);color:#06253a}
+main{padding:20px 0 calc(60px + env(safe-area-inset-bottom))}
+textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:90px}
+.gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1d1a3a;border:2px solid #1d1a3a;font-size:18px;padding:12px 22px}
+.card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 3px 0 var(--line)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.act{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;border:3px solid var(--line);margin-bottom:10px;background:var(--card);width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:64px}
+.act.done{border-color:var(--leaf);background:light-dark(#e6f8ee,#173d36)}
+.act:disabled{cursor:default}
+.badge{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-family:"Baloo 2";font-weight:800;font-size:22px;color:#fff}
+.tick{flex:none;width:36px;height:36px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center}
+.done .tick{background:var(--leaf);border-color:var(--leaf)}
+.pts{font-weight:800;white-space:nowrap;color:var(--mute)}
+button,.btn{font:inherit;font-weight:800;border:0;border-radius:14px;padding:10px 16px;min-height:44px;cursor:pointer;background:var(--sky);color:#06253a}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}button.warn{background:var(--coral);color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+input,select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+label{font-weight:700;font-size:14px;display:block}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.days{display:flex;gap:4px;flex-wrap:wrap}.days label{display:flex;align-items:center;gap:4px;border:2px solid var(--line);border-radius:10px;padding:6px 8px;font-size:14px}
+.days input{width:auto;min-height:0}
+.dnav{display:flex;align-items:center;gap:8px;margin-bottom:12px}.dnav h2{flex:1;margin:0;text-align:center;font-size:22px}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stat div{background:var(--card);border-radius:18px;padding:12px}.stat b{display:block;font-family:"Baloo 2";font-size:28px;white-space:nowrap}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal span{position:relative;aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--line)}
+.cal .h{background:none;aspect-ratio:auto;color:var(--mute)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.num{text-align:right;white-space:nowrap}
+.grade{font-family:"Baloo 2";font-weight:800;font-size:22px;padding:2px 10px;border-radius:12px;color:#fff;white-space:nowrap}
+.note{color:var(--mute);font-size:14px}.empty{text-align:center;color:var(--mute);padding:24px}
+.msg{background:var(--coral);color:#fff;padding:10px 14px;border-radius:14px;font-weight:700;margin-bottom:12px}
+.hide{display:none!important}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr) 110px}table{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){#fill{transition:y .8s ease,height .8s ease}.act{transition:background .2s}}
+</style>
+</head>
+<body>
+<header><div class="wrap hero">
+  <div>
+    <div class="brand"><img src="icons/apple-touch-icon.png" alt="" width="56" height="56"><h1 id="ttl">Mesada</h1></div>
+    <div class="amt" id="amt">R$ 0,00</div>
+    <div class="sub" id="amtsub">ganhos neste mês até agora</div>
+    <div id="pills"></div>
+  </div>
+  <svg viewBox="0 0 200 230" aria-hidden="true">
+    <defs><clipPath id="jc"><rect x="30" y="44" width="140" height="176" rx="34"/></clipPath>
+    <linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient></defs>
+    <ellipse cx="100" cy="224" rx="70" ry="6" fill="#000" opacity=".15"/>
+    <rect x="30" y="44" width="140" height="176" rx="34" fill="url(#gl)" stroke="#1d1a3a" stroke-width="5"/>
+    <g clip-path="url(#jc)"><rect id="fill" x="30" y="220" width="140" height="0" fill="#2bb673"/>
+      <g id="coins"></g></g>
+    <rect x="48" y="58" width="12" height="120" rx="6" fill="#fff" opacity=".6"/>
+    <rect x="50" y="18" width="100" height="30" rx="9" fill="#ff5d73" stroke="#1d1a3a" stroke-width="5"/>
+    <rect x="86" y="27" width="28" height="7" rx="3" fill="#1d1a3a"/>
+  </svg>
+</div></header>
+<nav><div class="wrap" id="tabs">
+  <a href="#hoje">Hoje</a><a href="#mes">Mês</a><a href="#escola">Escola</a><a href="#ajustes" data-p>Ajustes</a>
+</div></nav>
+<main class="wrap"><div id="msg"></div><div id="view"><p class="empty">Carregando…</p></div></main>
+<script>
+{
+const DN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const MN=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const COLORS=['#ff5d73','#2ec4f1','#2bb673','#ff9f1c','#8a5cf6','#f15bb5','#00a6a6','#e09f3e'];
+const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>key(new Date());
+const col=c=>COLORS.includes(c)?c:COLORS[0];
+const num=(v,d=0)=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:d};
+const S={auth:'loading',email:'',fam:null,cfg:{},acts:{},subs:{},exams:{},checks:{},pens:{},db:null,canWrite:false,preview:false,day:today(),month:today().slice(0,7),loaded:false,openAct:null,openPen:null};
+const kid=()=>!S.canWrite||S.preview;
+const cfg=()=>({name:String(S.cfg.childName||'').trim(),rate:num(S.cfg.pointValue,0.10),scale:Array.isArray(S.cfg.scale)&&S.cfg.scale.length?S.cfg.scale:[{min:9,value:20},{min:8,value:15},{min:7,value:10},{min:6,value:5},{min:0,value:0}]});
+const DEFTYPES=[{id:'simulado',name:'Simulado',scale:[{min:10,value:50},{min:9,value:30},{min:8,value:20},{min:7,value:10},{min:0,value:0}]}];
+const types=()=>[{id:'normal',name:'Prova normal',scale:cfg().scale},...(Array.isArray(S.cfg.types)?S.cfg.types:DEFTYPES).filter(t=>t&&t.id&&Array.isArray(t.scale))];
+const typeOf=id=>types().find(t=>t.id===id)||types()[0];
+const examValue=(g,ty)=>{const sc=[...typeOf(ty).scale].sort((a,b)=>num(b.min)-num(a.min));for(const r of sc)if(num(g,-1)>=num(r.min))return num(r.value);return 0};
+const gradeColor=g=>g>=9?'#2bb673':g>=7?'#2ec4f1':g>=6?'#ff9f1c':'#ff5d73';
+const penList=()=>Object.entries(S.pens).map(([id,x])=>({id,...x})).sort((a,b)=>String(b.date).localeCompare(a.date)||(b.at||0)-(a.at||0));
+const actList=()=>Object.entries(S.acts).map(([id,a])=>({id,...a})).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(b.name));
+const scheduled=(a,k)=>a.active!==false&&(Array.isArray(a.days)?a.days:[0,1,2,3,4,5,6]).includes(parse(k).getDay())&&(!a.created||a.created<=k);
+
+/* writes: one at a time per document */
+const chains={};
+function write(path,fn){
+  if(!S.db){note('Sem conexão com os dados.');return Promise.resolve()}
+  chains[path]=(chains[path]||Promise.resolve()).then(fn).catch(e=>{
+    if(e&&(e.code==='invalid_argument'||e.code==='permission-denied')){S.canWrite=false;note('Você só pode consultar este app.');render()}
+    else note('Não consegui salvar ('+(e&&e.code||'erro')+'). Tente de novo.')});
+  return chains[path];
+}
+function note(t){const m=document.getElementById('msg');m.innerHTML=t?'<div class="msg">'+esc(t)+'</div>':'';if(t)setTimeout(()=>{if(m.textContent===t)m.innerHTML=''},6000)}
+
+function monthCalc(ym){
+  const [y,m]=ym.split('-').map(Number);const last=new Date(y,m,0).getDate();const t=today();
+  let pts=0,possible=0;const per={};const days=[];
+  for(let d=1;d<=last;d++){
+    const k=ym+'-'+pad(d);const ch=S.checks[k]||{};let dp=0,dposs=0;
+    for(const[id,v]of Object.entries(ch)){if(typeof v==='number'){pts+=v;dp+=v;(per[id]=per[id]||{done:0,sched:0,pts:0}).done++;per[id].pts+=v}}
+    if(k<=t)for(const a of actList())if(scheduled(a,k)){possible+=num(a.points);dposs+=num(a.points);(per[a.id]=per[a.id]||{done:0,sched:0,pts:0}).sched++}
+    days.push({k,d,dp,dposs,future:k>t});
+  }
+  const ex=Object.entries(S.exams).map(([id,e])=>({id,...e})).filter(e=>String(e.date||'').startsWith(ym)&&e.grade!==''&&e.grade!=null);
+  const exMoney=ex.reduce((s,e)=>s+examValue(e.grade,e.type),0);
+  const pens=penList().filter(x=>String(x.date||'').startsWith(ym));
+  const penPts=pens.reduce((s,x)=>s+num(x.points),0);
+  for(const x of pens){const dd=days[parse(x.date).getDate()-1];if(dd)dd.pen=(dd.pen||0)+num(x.points)}
+  const ptsMoney=(pts-penPts)*cfg().rate;
+  return {pts,penPts,pens,possible,per,days,ex,exMoney,ptsMoney,total:ptsMoney+exMoney};
+}
+
+function header(){
+  const c=cfg();const mc=monthCalc(today().slice(0,7));
+  document.getElementById('ttl').textContent='Mesada';
+  document.title='Mesada';
+  document.getElementById('amt').textContent=brl.format(mc.total);
+  document.getElementById('amtsub').textContent='ganhos '+(c.name?'de '+c.name+' ':'')+'em '+MN[new Date().getMonth()]+' até agora';
+  document.getElementById('pills').innerHTML='<span class="pill">'+(mc.pts-mc.penPts)+' pontos</span>'+(mc.penPts?'<span class="pill" style="color:#c81d3a">−'+mc.penPts+' de desconto</span>':'')+'<span class="pill">'+brl.format(mc.exMoney)+' das provas</span>';
+  const r=mc.possible?Math.max(0,Math.min(1,(mc.pts-mc.penPts)/mc.possible)):0;const h=176*r;
+  const f=document.getElementById('fill');f.setAttribute('y',220-h);f.setAttribute('height',h);
+  let coins='';const n=Math.round(r*9);
+  for(let i=0;i<n;i++){const cx=55+(i%3)*45+(Math.floor(i/3)%2)*20,cy=205-Math.floor(i/3)*24;coins+='<circle cx="'+cx+'" cy="'+cy+'" r="15" fill="#ffc93c" stroke="#b7791f" stroke-width="3"/><text x="'+cx+'" y="'+(cy+5)+'" text-anchor="middle" font-size="14" font-weight="800" fill="#b7791f">$</text>'}
+  document.getElementById('coins').innerHTML=coins;
+}
+
+const DEFRSN=[{name:'Má-criação',points:10},{name:'Desobediência',points:10},{name:'Briga',points:10},{name:'Mentira',points:15},{name:'Outro',points:5}];
+const reasons=()=>Array.isArray(S.cfg.reasons)&&S.cfg.reasons.length?S.cfg.reasons:DEFRSN;
+function penForm(x){
+  const rs=reasons();const ed=!!x.id;const cur=ed?x.reason:rs[0].name;
+  const opts=(ed&&!rs.some(r=>r.name===cur)?[{name:cur,points:x.points}]:[]).concat(rs);
+  return '<form class="fPen grid2" data-id="'+esc(x.id||'')+'" style="margin-top:10px'+(ed?';padding:10px;border:2px dashed var(--coral);border-radius:14px':'')+'"><div><label>Motivo</label><select name="r">'+opts.map(r=>'<option value="'+esc(r.name)+'" data-p="'+num(r.points)+'"'+(r.name===cur?' selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></div><div><label>Pontos a remover</label><input name="p" inputmode="numeric" value="'+esc(ed?num(x.points):num(rs[0].points))+'" required></div><div style="grid-column:1/-1"><label>O que aconteceu (opcional)</label><input name="n" value="'+esc(x.note||'')+'" placeholder="Ex.: respondeu mal à mãe"></div><div class="row">'+(ed?'<button>Salvar</button><button type="button" class="ghost" data-cancelpen>Cancelar</button>':'<button class="warn">Remover pontos</button>')+'</div></form>';
+}
+function vHoje(){
+  const k=S.day;const d=parse(k);const ch=S.checks[k]||{};
+  const list=actList().filter(a=>scheduled(a,k)||typeof ch[a.id]==='number');
+  const lbl=k===today()?'Hoje':DN[d.getDay()]+', '+d.getDate()+' de '+MN[d.getMonth()];
+  const got=list.reduce((s,a)=>s+(typeof ch[a.id]==='number'?ch[a.id]:0),0);
+  const max=list.reduce((s,a)=>s+num(a.points),0);
+  const dpens=penList().filter(x=>x.date===k);const lost=dpens.reduce((s,x)=>s+num(x.points),0);
+  let h='<div class="dnav"><button class="ghost" data-day="-1" aria-label="Dia anterior">◀</button><h2>'+esc(lbl)+'</h2><button class="ghost" data-day="1" aria-label="Próximo dia"'+(k>=today()?' disabled':'')+'>▶</button></div>';
+  h+='<p class="note" style="text-align:center;margin-top:-6px">'+got+' de '+max+' pontos do dia'+(lost?' · −'+lost+' de desconto':'')+(kid()?'':' · toque para marcar')+'</p>';
+  if(!list.length)h+='<p class="empty">Nenhuma atividade para este dia.</p>';
+  for(const a of list){const done=typeof ch[a.id]==='number';
+    h+='<button class="act'+(done?' done':'')+'" data-chk="'+esc(a.id)+'"'+(kid()?' disabled':'')+'><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><span class="grow"><b>'+esc(a.name)+'</b></span><span class="pts">'+(done?'+'+ch[a.id]:num(a.points))+' pts</span><span class="tick">'+(done?'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 10l4 4 8-9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>':'')+'</span></button>'}
+  if(dpens.length||!kid()){
+    h+='<div class="card" style="margin-top:18px;border:3px solid var(--coral)"><h3 style="margin-bottom:8px">Pontos perdidos</h3>';
+    for(const x of dpens){if(!kid()&&S.openPen===x.id){h+=penForm(x);continue}
+      h+='<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow"><b>'+esc(x.reason)+'</b>'+(x.note?'<div class="note">'+esc(x.note)+'</div>':'')+'</span><span class="grade" style="background:var(--coral)">−'+num(x.points)+'</span>'+(kid()?'':'<button class="ghost" data-editpen="'+esc(x.id)+'">Editar</button><button class="ghost" data-delpen="'+esc(x.id)+'" aria-label="Desfazer desconto">✕</button>')+'</div>'}
+    if(!dpens.length)h+='<p class="note" style="margin:0 0 8px">Nenhum desconto neste dia.</p>';
+    if(!kid())h+=penForm({});
+    h+='</div>';
+  }
+  return h;
+}
+
+function vMes(){
+  const ym=S.month;const[y,m]=ym.split('-').map(Number);const mc=monthCalc(ym);const c=cfg();
+  let h='<div class="dnav"><button class="ghost" data-mon="-1" aria-label="Mês anterior">◀</button><h2>'+MN[m-1]+' de '+y+'</h2><button class="ghost" data-mon="1" aria-label="Próximo mês"'+(ym>=today().slice(0,7)?' disabled':'')+'>▶</button></div>';
+  h+='<div class="stat"><div>Total do mês<b>'+brl.format(mc.total)+'</b></div><div>Atividades<b>'+brl.format(mc.ptsMoney)+'</b><span class="note">('+mc.pts+(mc.penPts?' − '+mc.penPts:'')+') pts × '+brl.format(c.rate)+'</span></div><div>Descontos<b style="color:var(--coral)">−'+mc.penPts+' pts</b><span class="note">'+mc.pens.length+' ocorrência(s)</span></div><div>Provas<b>'+brl.format(mc.exMoney)+'</b><span class="note">'+mc.ex.length+' prova(s)</span></div><div>Aproveitamento<b>'+(mc.possible?Math.round(100*mc.pts/mc.possible):0)+'%</b><span class="note">dos pontos possíveis</span></div></div>';
+  const first=new Date(y,m-1,1).getDay();
+  h+='<div class="card"><h3 style="margin-bottom:10px">Calendário</h3><div class="cal">'+DN.map(x=>'<span class="h">'+x.charAt(0)+'</span>').join('')+'<span class="h"></span>'.repeat(first);
+  for(const d of mc.days){const r=d.dposs?d.dp/d.dposs:(d.dp>0?1:0);const bg=d.future?'':r>=1?'#2bb673':r>=.5?'#ffc93c':r>0?'#ff9f1c':d.dposs?'#ff5d73':'';
+    h+='<span'+(bg?' style="background:'+bg+';color:#1d1a3a"':'')+' title="'+d.dp+' de '+d.dposs+' pts'+(d.pen?' · −'+d.pen:'')+'">'+d.d+(d.pen?'<i style="position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#c81d3a;border:2px solid #fff"></i>':'')+'</span>'}
+  h+='</div><p class="note">Verde: tudo feito · amarelo: metade ou mais · laranja: menos da metade · vermelho: nada · bolinha: perdeu pontos</p></div>';
+  h+='<div class="card"><h3>Atividades</h3><table><tr><th>Atividade</th><th class="num">Feitas</th><th class="num">Pontos</th></tr>';
+  const rows=actList().filter(a=>mc.per[a.id]);
+  for(const a of rows){const p=mc.per[a.id];h+='<tr><td>'+esc(a.name)+'</td><td class="num">'+p.done+' / '+p.sched+'</td><td class="num">'+p.pts+'</td></tr>'}
+  if(!rows.length)h+='<tr><td colspan="3" class="note">Nada marcado neste mês.</td></tr>';
+  h+='</table></div>';
+  if(mc.pens.length){h+='<div class="card"><h3>Pontos perdidos</h3><table>';for(const x of mc.pens){const dd=parse(x.date);h+='<tr><td>'+dd.getDate()+'/'+pad(dd.getMonth()+1)+'</td><td>'+esc(x.reason)+(x.note?' · <span class="note">'+esc(x.note)+'</span>':'')+'</td><td class="num" style="color:var(--coral);font-weight:800">−'+num(x.points)+'</td></tr>'}h+='</table></div>'}
+  h+='<div class="card"><h3>Provas do mês</h3><table>';
+  for(const e of mc.ex.sort((a,b)=>String(a.date).localeCompare(b.date)))h+='<tr><td>'+esc((S.subs[e.subjectId]||{}).name||'Matéria')+' · '+esc(e.title)+(e.type&&e.type!=='normal'?' <span class="tag">'+esc(typeOf(e.type).name)+'</span>':'')+'</td><td class="num">'+esc(num(e.grade).toLocaleString('pt-BR'))+'</td><td class="num">'+brl.format(examValue(e.grade,e.type))+'</td></tr>';
+  if(!mc.ex.length)h+='<tr><td class="note">Nenhuma prova com nota neste mês.</td></tr>';
+  return h+'</table></div>';
+}
+
+function vEscola(){
+  const subs=Object.entries(S.subs).map(([id,s])=>({id,...s})).sort((a,b)=>String(a.name).localeCompare(b.name));
+  const exams=Object.entries(S.exams).map(([id,e])=>({id,...e})).sort((a,b)=>String(b.date).localeCompare(a.date));
+  let h='';
+  if(!kid()){
+    h+='<div class="card"><h3 style="margin-bottom:10px">Lançar prova</h3><form id="fExam" class="grid2"><div><label for="exS">Matéria</label><select id="exS" required>'+subs.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></div><div><label for="exY">Tipo</label><select id="exY">'+types().map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+'</select></div><div><label for="exT">Prova</label><input id="exT" placeholder="Ex.: Prova 1" required></div><div><label for="exD">Data</label><input id="exD" type="date" value="'+today()+'" required></div><div><label for="exG">Nota (0 a 10)</label><input id="exG" inputmode="decimal" placeholder="deixe vazio se ainda não saiu"></div><div style="align-self:end"><button>Salvar prova</button></div></form></div>';
+  }
+  h+='<h2>Matérias</h2><div class="grid2" style="margin-bottom:16px">';
+  for(const s of subs){const g=exams.filter(e=>e.subjectId===s.id&&e.grade!==''&&e.grade!=null).map(e=>num(e.grade));const avg=g.length?g.reduce((a,b)=>a+b,0)/g.length:null;
+    h+='<div class="card" style="margin:0;border-top:8px solid '+col(s.color)+'"><b>'+esc(s.name)+'</b><div class="big" style="font-size:30px">'+(avg==null?'–':avg.toLocaleString('pt-BR',{maximumFractionDigits:1}))+'</div><span class="note">média de '+g.length+' prova(s)</span>'+(kid()?'':' <button class="ghost" data-delsub="'+esc(s.id)+'" style="min-height:32px;padding:2px 10px;font-size:13px">remover</button>')+'</div>'}
+  if(!subs.length)h+='<p class="note">Nenhuma matéria ainda.</p>';
+  h+='</div>';
+  if(!kid())h+='<form id="fSub" class="row card"><input id="sbN" class="grow" placeholder="Nova matéria" required style="width:auto"><button>Adicionar</button></form>';
+  h+='<h2>Provas</h2>';
+  for(const e of exams){const has=e.grade!==''&&e.grade!=null;const s=S.subs[e.subjectId]||{};const dd=e.date?parse(e.date):null;
+    h+='<div class="card row"><span class="badge" style="background:'+col(s.color)+'">'+esc(String(s.name||'?').charAt(0))+'</span><div class="grow"><b>'+esc(s.name||'Matéria')+'</b> · '+esc(e.title)+(e.type&&e.type!=='normal'?' <span class="tag">'+esc(typeOf(e.type).name)+'</span>':'')+'<div class="note">'+(dd?dd.getDate()+'/'+pad(dd.getMonth()+1)+'/'+dd.getFullYear():'')+(has?' · vale '+brl.format(examValue(e.grade,e.type)):' · aguardando nota')+'</div></div>'+(has?'<span class="grade" style="background:'+gradeColor(num(e.grade))+'">'+esc(num(e.grade).toLocaleString('pt-BR'))+'</span>':'');
+    if(!kid())h+='<div class="row"><select aria-label="Tipo de prova" data-etype="'+esc(e.id)+'" style="width:auto">'+types().map(t=>'<option value="'+esc(t.id)+'"'+(typeOf(e.type).id===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select><input inputmode="decimal" aria-label="Nota" data-grade="'+esc(e.id)+'" value="'+(has?esc(e.grade):'')+'" placeholder="nota" style="width:80px"><button class="ghost" data-delex="'+esc(e.id)+'" aria-label="Apagar prova">✕</button></div>';
+    h+='</div>'}
+  if(!exams.length)h+='<p class="empty">Nenhuma prova lançada.</p>';
+  return h;
+}
+
+function actForm(a){
+  const days=Array.isArray(a.days)?a.days:[0,1,2,3,4,5,6];
+  return '<form class="card fAct" data-id="'+esc(a.id||'')+'"><div class="grid2"><div><label>Atividade</label><input name="n" value="'+esc(a.name||'')+'" required></div><div><label>Pontos por vez</label><input name="p" inputmode="numeric" value="'+esc(a.points??5)+'" required></div><div><label>Cor</label><select name="c">'+COLORS.map((c,i)=>'<option value="'+c+'"'+(col(a.color)===c?' selected':'')+'>Cor '+(i+1)+'</option>').join('')+'</select></div></div><label style="margin-top:10px">Frequência (dias da semana)</label><div class="days">'+DN.map((x,i)=>'<label><input type="checkbox" name="d" value="'+i+'"'+(days.includes(i)?' checked':'')+'>'+x+'</label>').join('')+'</div><div class="row" style="margin-top:12px"><button>Salvar</button>'+(a.id?'<button type="button" class="warn" data-delact="'+esc(a.id)+'">Remover</button>':'')+'<button type="button" class="ghost" data-cancel>Cancelar</button></div></form>';
+}
+
+const rsRow=r=>'<tr><td><input aria-label="Motivo" value="'+esc(r.name)+'"></td><td style="width:90px"><input inputmode="numeric" aria-label="Pontos" value="'+esc(num(r.points))+'"></td><td style="width:56px"><button type="button" class="ghost" data-delrow aria-label="Remover motivo">✕</button></td></tr>';
+const scRow=r=>'<tr><td><input inputmode="decimal" value="'+esc(String(r.min).replace('.',','))+'"></td><td><input inputmode="decimal" value="'+esc(String(r.value).replace('.',','))+'"></td><td><button type="button" class="ghost" data-delrow aria-label="Remover faixa">✕</button></td></tr>';
+function typeBlock(t){
+  const n=t.id==='normal';
+  return '<div class="tblk" data-type="'+esc(t.id)+'" style="border:2px solid var(--line);border-radius:16px;padding:12px;margin-top:10px">'+(n?'<b>Prova normal</b>':'<div class="row"><input class="grow tname" aria-label="Nome do tipo" value="'+esc(t.name)+'" style="width:auto"><button type="button" class="ghost" data-deltype aria-label="Remover tipo">Remover tipo</button></div>')+'<table class="scl" style="margin-top:6px"><tr><th>Nota mínima</th><th>Vale (R$)</th><th></th></tr>'+[...t.scale].sort((a,b)=>num(b.min)-num(a.min)).map(scRow).join('')+'</table><button type="button" class="ghost" data-addrow style="margin-top:8px">+ Faixa</button></div>';
+}
+function vAjustes(){
+  if(kid())return '<p class="empty">Só os pais mexem aqui.</p>'+(S.preview?'<p style="text-align:center"><button data-prev>Sair do modo filho</button></p>':'')+'<p style="text-align:center"><button class="ghost" data-logout>Sair da conta</button></p>';
+  const c=cfg();
+  let h='<div class="card row"><div class="grow"><b>Ver como '+(c.name?esc(c.name):'a criança')+' vê</b><div class="note">Mostra o app só para consulta, sem botões.</div></div><button data-prev>Modo filho</button></div>';
+  h+='<h2>Atividades</h2>';
+  for(const a of actList().filter(a=>a.active!==false)){
+    if(S.openAct===a.id){h+=actForm(a);continue}
+    const days=Array.isArray(a.days)?a.days:[0,1,2,3,4,5,6];
+    h+='<div class="card row"><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><div class="grow"><b>'+esc(a.name)+'</b><div class="note">'+num(a.points)+' pts · '+(days.length===7?'todo dia':days.map(i=>DN[i]).join(', '))+'</div></div><button class="ghost" data-edit="'+esc(a.id)+'">Editar</button></div>'}
+  h+=S.openAct==='new'?actForm({}):'<p><button data-edit="new">+ Nova atividade</button></p>';
+  h+='<h2 style="margin-top:20px">Criança e dinheiro</h2><form id="fCfg" class="card"><div class="grid2"><div><label for="cfN">Nome da criança</label><input id="cfN" value="'+esc(c.name)+'" placeholder="Ex.: Henrique"></div><div><label for="cfR">Valor de 1 ponto (R$)</label><input id="cfR" inputmode="decimal" value="'+esc(c.rate.toLocaleString('pt-BR'))+'"></div></div>';
+  h+='<h3 style="margin:16px 0 6px">Tipos de prova e escalas</h3><p class="note">Cada prova vale o valor da primeira faixa em que a nota se encaixa (nota igual ou maior que a mínima). Cada tipo de prova tem a sua escala.</p><div id="tps">'+types().map(typeBlock).join('')+'</div>';
+  h+='<p><button type="button" class="ghost" data-addtype>+ Novo tipo de prova</button></p>';
+  h+='<h3 style="margin:18px 0 6px">Motivos de pontos perdidos</h3><p class="note">O valor é sugerido ao escolher o motivo e pode ser mudado na hora.</p><table id="rsn"><tr><th>Motivo</th><th>Pontos</th><th></th></tr>'+reasons().map(rsRow).join('')+'</table><button type="button" class="ghost" data-addrsn style="margin-top:8px">+ Motivo</button>';
+  h+='<div class="row" style="margin-top:14px"><button>Salvar ajustes</button></div></form>';
+  const fam=S.fam||{};
+  h+='<h2 style="margin-top:20px">Família</h2><form id="fFam" class="card"><p class="note" style="margin-top:0">Um e-mail Google por linha. Pais marcam e editam; filhos só consultam.</p><label for="fmP">Pais</label><textarea id="fmP">'+esc((fam.parents||[S.email]).join('\n'))+'</textarea><label for="fmK" style="margin-top:10px">Filhos (só consulta)</label><textarea id="fmK">'+esc((fam.kids||[]).join('\n'))+'</textarea><div class="row" style="margin-top:10px"><button>Salvar família</button></div></form>';
+  h+='<h2>Dados</h2><div class="card"><p class="note" style="margin-top:0">Copie um backup de tudo, ou cole aqui um backup para importar (os itens com o mesmo código são substituídos).</p><div class="row"><button type="button" class="ghost" data-export>Copiar backup</button></div><form id="fImp" style="margin-top:10px"><textarea id="imJ" placeholder="Cole o backup aqui"></textarea><div class="row" style="margin-top:8px"><button>Importar</button></div></form></div>';
+  h+='<div class="card row"><div class="grow">Conectado como <b>'+esc(S.email)+'</b></div><button class="ghost" data-logout>Sair</button></div>';
+  return h;
+}
+
+const GLOGO='<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+function authView(){
+  if(S.auth==='setup')return '<div class="card"><h2>Falta configurar</h2><p>'+esc(S.setupMsg)+'</p><p class="note">Veja o passo a passo no arquivo LEIA-ME.</p></div>';
+  if(S.auth==='loading')return '<p class="empty">Carregando…</p>';
+  if(S.auth==='denied')return '<div class="card" style="text-align:center"><h2>Sem acesso</h2><p>A conta <b>'+esc(S.email)+'</b> ainda não foi liberada. Peça para o pai ou a mãe adicionar este e-mail em Ajustes › Família.</p><button class="ghost" data-logout>Entrar com outra conta</button></div>';
+  return '<div class="card" style="text-align:center;padding:28px 16px"><h2>Bem-vindo!</h2><p>Entre com a sua conta Google para ver as atividades e a mesada.</p><button class="gbtn" data-login>'+GLOGO+'Entrar com Google</button>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'</div>';
+}
+function render(){
+  header();
+  const v=(location.hash||'#hoje').slice(1);const view=['hoje','mes','escola','ajustes'].includes(v)?v:'hoje';
+  document.querySelectorAll('#tabs a').forEach(a=>{a.classList.toggle('on',a.getAttribute('href')==='#'+view);a.classList.toggle('hide',a.hasAttribute('data-p')&&kid()&&!S.preview)});
+  const el=document.getElementById('view');
+  if(S.auth!=='in'){el.innerHTML=authView();return}
+  if(!S.loaded){el.innerHTML='<p class="empty">Carregando…</p>';return}
+  el.innerHTML=({hoje:vHoje,mes:vMes,escola:vEscola,ajustes:vAjustes})[view]();
+}
+
+/* events */
+const V=document.getElementById('view');
+V.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if('login'in t.dataset){S.login&&S.login();return}
+  if('logout'in t.dataset){S.logout&&S.logout();return}
+  if('export'in t.dataset){const j=JSON.stringify({config:{main:S.cfg},activities:S.acts,subjects:S.subs,exams:S.exams,checks:S.checks,penalties:S.pens});
+    (navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>note('Backup copiado. Cole num lugar seguro, como uma nota ou e-mail.'),()=>{document.getElementById('imJ').value=j;note('Não deu para copiar sozinho: o backup está na caixa abaixo.')});return}
+  if(t.dataset.day){const d=parse(S.day);d.setDate(d.getDate()+ +t.dataset.day);S.day=key(d);render()}
+  else if(t.dataset.mon){const[y,m]=S.month.split('-').map(Number);const d=new Date(y,m-1+ +t.dataset.mon,1);S.month=key(d).slice(0,7);render()}
+  else if(t.dataset.chk&&!kid()){const id=t.dataset.chk,k=S.day,a=S.acts[id];const cur={...(S.checks[k]||{})};
+    if(typeof cur[id]==='number')delete cur[id];else cur[id]=num(a&&a.points);
+    S.checks[k]=cur;render();write('checks/'+k,()=>S.db.doc('checks/'+k).set(cur))}
+  else if(t.dataset.edit){S.openAct=t.dataset.edit;render()}
+  else if('cancel'in t.dataset){S.openAct=null;render()}
+  else if(t.dataset.delact){const id=t.dataset.delact;S.openAct=null;write('activities/'+id,()=>S.db.doc('activities/'+id).update({active:false}))}
+  else if(t.dataset.editpen){S.openPen=t.dataset.editpen;render()}
+  else if('cancelpen'in t.dataset){S.openPen=null;render()}
+  else if('addrsn'in t.dataset){document.querySelector('#rsn tbody').insertAdjacentHTML('beforeend',rsRow({name:'',points:10}))}
+  else if(t.dataset.delpen){const id=t.dataset.delpen;delete S.pens[id];render();write('penalties/'+id,()=>S.db.doc('penalties/'+id).delete())}
+  else if(t.dataset.delex){const id=t.dataset.delex;write('exams/'+id,()=>S.db.doc('exams/'+id).delete())}
+  else if(t.dataset.delsub){const id=t.dataset.delsub;if(Object.values(S.exams).some(x=>x.subjectId===id)){note('Apague as provas desta matéria antes.');return}write('subjects/'+id,()=>S.db.doc('subjects/'+id).delete())}
+  else if('prev'in t.dataset){S.preview=!S.preview;location.hash=S.preview?'#hoje':'#ajustes';render()}
+  else if('addrow'in t.dataset){t.closest('.tblk').querySelector('.scl tbody').insertAdjacentHTML('beforeend',scRow({min:0,value:0}))}
+  else if('addtype'in t.dataset){document.getElementById('tps').insertAdjacentHTML('beforeend',typeBlock({id:'t'+Date.now().toString(36),name:'Novo tipo',scale:[{min:10,value:0},{min:0,value:0}]}))}
+  else if('deltype'in t.dataset){const b=t.closest('.tblk');if(Object.values(S.exams).some(x=>x.type===b.dataset.type)){note('Este tipo tem provas lançadas. Mude o tipo delas ou apague-as antes.');return}b.remove()}
+  else if('delrow'in t.dataset){t.closest('tr').remove()}
+});
+V.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.classList.contains('fAct')){
+    const days=[...f.querySelectorAll('[name=d]:checked')].map(x=>+x.value);
+    if(!days.length){note('Escolha pelo menos um dia.');return}
+    const data={name:f.n.value.trim(),points:Math.max(0,Math.round(num(f.p.value))),color:f.c.value,days,active:true};
+    let id=f.dataset.id;if(!id){id='a'+Date.now().toString(36);data.created=today();data.order=Date.now()}
+    S.acts[id]={...(S.acts[id]||{}),...data};S.openAct=null;render();
+    write('activities/'+id,()=>S.db.doc('activities/'+id).set(S.acts[id]));
+  }else if(f.id==='fCfg'){
+    const rd=b=>[...b.querySelectorAll('.scl tr')].slice(1).map(tr=>{const i=tr.querySelectorAll('input');return{min:num(i[0].value),value:num(i[1].value)}});
+    const blks=[...f.querySelectorAll('.tblk')];
+    const scale=rd(blks.find(b=>b.dataset.type==='normal'));
+    const tps=blks.filter(b=>b.dataset.type!=='normal').map(b=>({id:b.dataset.type,name:b.querySelector('.tname').value.trim()||'Prova especial',scale:rd(b)}));
+    const data={childName:f.cfN.value.trim(),pointValue:num(f.cfR.value,0.1),scale,types:tps,reasons:[...f.querySelectorAll('#rsn tr')].slice(1).map(tr=>{const i=tr.querySelectorAll('input');return{name:i[0].value.trim(),points:Math.max(0,Math.round(num(i[1].value)))}}).filter(r=>r.name)};
+    S.cfg=data;render();note('Salvo!');write('config/main',()=>S.db.doc('config/main').set(data));
+  }else if(f.classList.contains('fPen')){
+    const p=Math.round(num(f.p.value));if(p<=0){note('Informe quantos pontos remover.');return}
+    const old=f.dataset.id;const id=old||'p'+Date.now().toString(36);
+    const data=old?{...S.pens[old],points:p,reason:f.r.value,note:f.n.value.trim()}:{date:S.day,points:p,reason:f.r.value,note:f.n.value.trim(),at:Date.now()};S.openPen=null;
+    S.pens[id]=data;render();write('penalties/'+id,()=>S.db.doc('penalties/'+id).set(data));
+  }else if(f.id==='fFam'){
+    const L=v=>[...new Set(v.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(x=>x.includes('@')))];
+    const parents=L(f.fmP.value),kids=L(f.fmK.value);
+    if(!parents.includes(S.email)){note('Seu próprio e-mail precisa estar na lista de pais.');return}
+    S.fam={parents,kids};note('Família salva!');write('family/access',()=>S.db.doc('family/access').set({parents,kids}));
+  }else if(f.id==='fImp'){
+    let o;try{o=JSON.parse(f.imJ.value)}catch(err){note('O texto colado não é um backup válido.');return}
+    const ok=['config','activities','subjects','exams','checks','penalties'];
+    const ops=[];for(const c of ok)for(const[id,d]of Object.entries(o[c]||{}))if(d&&typeof d==='object')ops.push([c+'/'+id,d]);
+    if(!ops.length){note('Nada para importar.');return}
+    write('import',()=>S.db.importAll(ops).then(()=>{note(ops.length+' itens importados!');f.imJ.value=''}));
+  }else if(f.id==='fSub'){
+    const id='s'+Date.now().toString(36);const data={name:f.sbN.value.trim(),color:COLORS[Object.keys(S.subs).length%COLORS.length]};
+    S.subs[id]=data;render();write('subjects/'+id,()=>S.db.doc('subjects/'+id).set(data));
+  }else if(f.id==='fExam'){
+    const g=f.exG.value.trim();if(g&&(num(g,-1)<0||num(g,-1)>10)){note('A nota vai de 0 a 10.');return}
+    const id='e'+Date.now().toString(36);const data={type:f.exY.value,subjectId:f.exS.value,title:f.exT.value.trim(),date:f.exD.value,grade:g?num(g):null};
+    S.exams[id]=data;render();write('exams/'+id,()=>S.db.doc('exams/'+id).set(data));
+  }
+});
+V.addEventListener('change',e=>{const t=e.target;
+  if(t.name==='r'&&t.closest('.fPen')){const o=t.selectedOptions[0];if(o)t.form.p.value=o.dataset.p;return}
+  if(t.dataset.etype){const id=t.dataset.etype;const data={...S.exams[id],type:t.value};S.exams[id]=data;render();write('exams/'+id,()=>S.db.doc('exams/'+id).set(data));return}
+  if(!t.dataset.grade)return;const id=t.dataset.grade;const v=t.value.trim();
+  if(v&&(num(v,-1)<0||num(v,-1)>10)){note('A nota vai de 0 a 10.');return}
+  const data={...S.exams[id],grade:v?num(v):null};S.exams[id]=data;render();write('exams/'+id,()=>S.db.doc('exams/'+id).set(data))});
+addEventListener('hashchange',render);
+
+render();
+(async()=>{
+  const C=window.FIREBASE_CONFIG||{};
+  if(!C.apiKey||/COLE/.test(C.apiKey)){S.auth='setup';S.setupMsg='Coloque os dados do seu projeto Firebase no arquivo config.js.';render();return}
+  S.auth='loading';render();
+  const B='https://www.gstatic.com/firebasejs/10.12.2/';
+  let A,F,AU;
+  try{[A,F,AU]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-firestore.js'),import(B+'firebase-auth.js')])}
+  catch(e){S.auth='setup';S.setupMsg='Não consegui carregar o Firebase. Verifique a internet e abra de novo.';render();return}
+  const app=A.initializeApp(C);
+  let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
+  const auth=AU.getAuth(app);
+  const wrapD=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
+  S.db={
+    doc:p=>{const r=F.doc(fs,p);return{set:d=>F.setDoc(r,d),update:d=>F.updateDoc(r,d),delete:()=>F.deleteDoc(r),onSnapshot:(n,e)=>F.onSnapshot(r,s=>n(wrapD(s)),e)}},
+    collection:c=>({onSnapshot:(n,e)=>F.onSnapshot(F.collection(fs,c),s=>n({docs:s.docs.map(wrapD),metadata:s.metadata}),e)}),
+    importAll:async ops=>{for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(fs);ops.slice(i,i+400).forEach(([p,d])=>b.set(F.doc(fs,p),d));await b.commit()}}
+  };
+  S.login=async()=>{S.authErr='';const pr=new AU.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
+    try{await AU.signInWithPopup(auth,pr)}catch(e){if(/popup|operation-not-supported/.test(e.code||''))AU.signInWithRedirect(auth,pr);else if(e.code!=='auth/cancelled-popup-request'&&e.code!=='auth/popup-closed-by-user'){S.authErr='Não deu para entrar ('+(e.code||'erro')+').';render()}}};
+  S.logout=()=>{AU.signOut(auth).then(()=>location.reload())};
+  let started=false,unsubFam=null;
+  const start=()=>{
+    if(started)return;started=true;const db=S.db;
+    const timer=setTimeout(()=>{if(!S.loaded){note('Os dados ainda não carregaram. Verifique a internet.')}},10000);
+    const err=e=>{clearTimeout(timer);S.loaded=true;if(e&&e.code==='permission-denied'){S.auth='denied'}else note('Problema ao ler os dados ('+(e&&e.code)+').');render()};
+    const ready=()=>{S.loaded=true;clearTimeout(timer)};
+    const coll=(name,target)=>db.collection(name).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S[target]=o;ready();render()},err);
+    db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():{};ready();render()},err);
+    coll('activities','acts');coll('subjects','subs');coll('exams','exams');coll('checks','checks');coll('penalties','pens');
+  };
+  AU.onAuthStateChanged(auth,u=>{
+    if(!u){S.auth='out';render();return}
+    S.email=(u.email||'').toLowerCase();S.auth='loading';render();
+    if(unsubFam)return;
+    unsubFam=S.db.doc('family/access').onSnapshot(s=>{
+      const d=s.exists?s.data():null;S.fam=d;
+      const P=(d&&d.parents)||[],K=(d&&d.kids)||[];
+      if(!d){S.canWrite=true}else if(P.includes(S.email)){S.canWrite=true}else if(K.includes(S.email)){S.canWrite=false}else{S.auth='denied';render();return}
+      S.auth='in';start();render();
+    },e=>{S.auth='denied';render()});
+  });
+  AU.getRedirectResult(auth).catch(e=>{S.authErr='Não deu para entrar ('+(e.code||'erro')+').';render()});
+})();
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
