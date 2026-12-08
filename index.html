@@ -430,7 +430,6 @@ render();
   };
   const gate=u=>{
     S.email=(u.email||'').toLowerCase();
-    if(!u.emailVerified){S.auth='verify';render();return}
     S.auth='loading';render();
     if(unsubFam)return;
     unsubFam=S.db.doc('family/access').onSnapshot(s=>{

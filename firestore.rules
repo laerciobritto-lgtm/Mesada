@@ -2,8 +2,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Troque SEU_EMAIL@gmail.com pelo seu e-mail Google (o do pai), em minúsculas.
-    function email() { return request.auth != null && request.auth.token.email_verified == true ? request.auth.token.email.lower() : ''; }
-    function dono() { return email() == 'SEU_EMAIL@gmail.com'; }
+    // Aprovado pelos pais por e-mail; não exige confirmação do e-mail (decisão do Laercio, 2026-12-08). O dono exige e-mail confirmado.
+    function email() { return request.auth != null && request.auth.token.email != null ? request.auth.token.email.lower() : ''; }
+    function dono() { return email() == 'SEU_EMAIL@gmail.com' && request.auth.token.email_verified == true; }
     function familia() { return get(/databases/$(database)/documents/family/access).data; }
     function pai() { return dono() || (email() != '' && email() in familia().parents); }
     function membro() { return pai() || (email() != '' && email() in familia().kids); }
@@ -13,7 +14,7 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if pai();
     }
-    // Pedidos de acesso: cada pessoa logada (com e-mail confirmado) cria o seu; os pais leem e aprovam.
+    // Pedidos de acesso: cada pessoa logada cria o seu; os pais leem e aprovam.
     match /requests/{em} {
       allow create, update: if email() != '' && em == email() && request.resource.data.email == email();
       allow read, delete: if pai() || (email() != '' && em == email());
