@@ -1,28 +1,67 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Troque SEU_EMAIL@gmail.com pelo seu e-mail Google (o do pai), em minúsculas.
-    // Aprovado pelos pais por e-mail; não exige confirmação do e-mail (decisão do Laercio, 2026-12-08). O dono exige e-mail confirmado.
+    // Troque SEU_EMAIL@gmail.com pelo e-mail do dono do formato antigo (só serve para os dados antigos), em minúsculas.
+    // Login por Google ou por qualquer e-mail e senha; não exige confirmação do e-mail (decisão do Laercio, 2026-12-08).
     function email() { return request.auth != null && request.auth.token.email != null ? request.auth.token.email.lower() : ''; }
+
+    // ===== Formato novo: cada família tem os próprios dados, e cada filho o próprio perfil =====
+    // families/{f}: name, owner (uid), ownerEmail, parents [e-mails], kids [e-mails], kidOf {e-mail: id do filho}
+    // families/{f}/children/{c}: perfil e regras do filho; e dentro dele activities, subjects, exams, checks, penalties
+    // members/{e-mail}: {family, role, child}: diz em qual família cada e-mail entra
+    function fam(f) { return get(/databases/$(database)/documents/families/$(f)).data; }
+    function pai(f) { return email() != '' && email() in fam(f).parents; }
+    function filho(f, c) { let d = fam(f); return email() != '' && email() in d.kids && d.kidOf.get(email(), '') == c; }
+
+    match /families/{f} {
+      allow read: if pai(f) || (email() != '' && email() in resource.data.kids);
+      allow create: if email() != '' && request.resource.data.owner == request.auth.uid
+        && request.resource.data.ownerEmail == email() && email() in request.resource.data.parents;
+      // Os pais mudam a família, mas o dono continua sendo dono e continua na lista de pais.
+      allow update: if pai(f) && request.resource.data.owner == resource.data.owner
+        && request.resource.data.ownerEmail == resource.data.ownerEmail
+        && resource.data.ownerEmail in request.resource.data.parents;
+      allow delete: if false;
+
+      match /children/{c} {
+        allow read: if pai(f) || filho(f, c);
+        allow create, update: if pai(f);
+        allow delete: if false;
+        match /{colecao}/{id} {
+          allow read: if pai(f) || filho(f, c);
+          allow write: if pai(f);
+        }
+      }
+    }
+    match /members/{em} {
+      allow read: if (email() != '' && em == email()) || pai(resource.data.family);
+      allow create: if em == em.lower() && pai(request.resource.data.family);
+      allow update: if pai(resource.data.family) && pai(request.resource.data.family);
+      allow delete: if (email() != '' && em == email()) || pai(resource.data.family);
+    }
+
+    // ===== Formato antigo (até dez/2026): continua guardado, nada foi apagado =====
     function dono() { return email() == 'SEU_EMAIL@gmail.com' && request.auth.token.email_verified == true; }
     function familia() { return get(/databases/$(database)/documents/family/access).data; }
-    function pai() { return dono() || (email() != '' && email() in familia().parents); }
-    function membro() { return pai() || (email() != '' && email() in familia().kids); }
+    function paiAntigo() { return dono() || (email() != '' && email() in familia().parents); }
+    function membroAntigo() { return paiAntigo() || (email() != '' && email() in familia().kids); }
 
-    // Lista de quem é da família: qualquer pessoa logada lê (para o app saber o papel dela); só os pais mudam.
     match /family/access {
       allow read: if request.auth != null;
-      allow write: if pai();
+      allow write: if paiAntigo();
     }
-    // Pedidos de acesso: cada pessoa logada cria o seu; os pais leem e aprovam.
     match /requests/{em} {
       allow create, update: if email() != '' && em == email() && request.resource.data.email == email();
-      allow read, delete: if pai() || (email() != '' && em == email());
+      allow read, delete: if paiAntigo() || (email() != '' && em == email());
     }
-    // Todo o resto: a família lê, só os pais escrevem.
+    // Marca de que os dados antigos já foram levados para o formato novo (evita duas cópias).
+    match /legacy/migrated {
+      allow read: if request.auth != null;
+      allow create: if paiAntigo();
+    }
     match /{colecao}/{id} {
-      allow read: if membro();
-      allow write: if pai();
+      allow read: if colecao in ['config', 'activities', 'subjects', 'exams', 'checks', 'penalties'] && membroAntigo();
+      allow write: if colecao in ['config', 'activities', 'subjects', 'exams', 'checks', 'penalties'] && paiAntigo();
     }
   }
 }

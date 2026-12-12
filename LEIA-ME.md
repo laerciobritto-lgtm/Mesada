@@ -11,7 +11,7 @@ Este é o app em formato PWA. Ele se instala no celular como um aplicativo, abre
 | `manifest.webmanifest` | Nome, cores e ícones do app instalado |
 | `sw.js` | Service worker: deixa o app abrir sem internet |
 | `icons/` | Ícones 192 e 512, versões "maskable" (Android) e ícone do iPhone |
-| `firestore.rules` | Regras de segurança: a família lê, só os pais escrevem |
+| `firestore.rules` | Regras de segurança: cada família só vê os próprios dados; só os pais escrevem |
 | `backup-2026-12-08.json` | Cópia dos dados atuais, para importar no app novo |
 
 ---
@@ -21,7 +21,7 @@ Este é o app em formato PWA. Ele se instala no celular como um aplicativo, abre
 1. Entre em **https://console.firebase.google.com** com a sua conta Google e clique em **Criar projeto**. Dê um nome, por exemplo `mesada`. O Google Analytics pode ficar desligado.
 2. No menu da esquerda, abra **Criação › Authentication › Vamos começar**. Na aba **Método de login**, ative **Google** e também **E-mail/senha** (só a primeira chave; o "link de e-mail" pode ficar desligado). Assim dá para entrar com conta Google ou com qualquer e-mail e senha.
 3. Abra **Criação › Firestore Database › Criar banco de dados**. Escolha o local `southamerica-east1 (São Paulo)` e o **modo de produção**.
-4. Ainda no Firestore, abra a aba **Regras**. Apague o que estiver lá e cole o conteúdo do arquivo `firestore.rules`. Troque `SEU_EMAIL@gmail.com` pelo seu e-mail Google, em letras minúsculas, e clique em **Publicar**.
+4. Ainda no Firestore, abra a aba **Regras**. Apague o que estiver lá e cole o conteúdo do arquivo `firestore.rules`. Troque `SEU_EMAIL@gmail.com` pelo seu e-mail, em letras minúsculas (só é usado para os dados do formato antigo), e clique em **Publicar**.
 5. Clique na engrenagem **› Configurações do projeto**. Em **Seus apps**, clique no ícone **Web `</>`**, dê o nome `Mesada` e registre (não precisa marcar Hosting). Vai aparecer um bloco `firebaseConfig`: copie esses valores para o `config.js`, ou mande para o Claude que ele preenche para você. Esses dados não são senha: quem protege os dados são as regras do passo 4.
 6. Em **Authentication › Configurações › Domínios autorizados**, adicione o endereço do site, que você vai ter na Parte 2 (por exemplo `seuusuario.github.io`).
 
@@ -35,13 +35,14 @@ Este é o app em formato PWA. Ele se instala no celular como um aplicativo, abre
 
 ## Parte 3: primeiro acesso
 
-1. Abra o endereço do app e toque em **Entrar com Google** com a **sua** conta, a mesma que você colocou nas regras.
-2. Vá em **Ajustes › Dados**, cole o conteúdo de `backup-2026-12-08.json` na caixa e toque em **Importar**. O Claude pode gerar um backup mais recente na hora da mudança, porque vocês continuam usando a versão do claude.ai até lá.
-3. Quem entrar pela primeira vez e ainda não for da família vira um **pedido de acesso**: aparece um aviso para os pais, que aprovam com um toque (como pai/mãe ou como filho). Também dá para digitar os e-mails direto em **Ajustes › Família**.
-4. Em **Ajustes › Família**, coloque o e-mail da sua esposa em **Pais** e o do Henrique em **Filhos**, um por linha, e salve.
-   - Pais marcam atividades, lançam provas e editam tudo.
-   - Filhos só consultam: não veem botões nem a aba Ajustes.
-   - O Henrique precisa de uma conta Google. Para menores de 13 anos, o Google pede uma conta criada pelo **Family Link**.
+1. Abra o endereço do app e entre com Google ou com qualquer e-mail e senha (**Criar conta**).
+2. Quem ainda não está em nenhuma família vê a tela **Bem-vindo**: pode criar uma família nova (nome da família e do primeiro filho) ou pedir para alguém da família colocar o e-mail dele em **Ajustes › Família**. Quando isso é salvo, a tela abre sozinha.
+3. Cada família só enxerga os próprios dados.
+4. **Vários filhos:** em **Ajustes › Filhos**, adicione cada filho. Cada um tem atividades, provas, descontos, regras e mesada separados. Os pais trocam de filho tocando no nome dele no alto da tela.
+5. Em **Ajustes › Família**:
+   - **Pais**: marcam atividades, lançam provas e editam tudo.
+   - **Filhos com conta própria**: o e-mail do filho e qual perfil é o dele. O filho só consulta e só vê o próprio perfil. O filho não precisa de conta: o perfil funciona sem ela.
+6. Quem tinha os dados no formato antigo (uma família só, até dez/2026): na primeira vez que um dos pais abre a versão nova, o app copia tudo para o perfil do primeiro filho. Os dados antigos continuam guardados.
 
 ## Parte 4: instalar no celular
 
@@ -57,4 +58,4 @@ Ao trocar algum arquivo, aumente o número em `sw.js` (`mesada-v1` vira `mesada-
 
 1. Acesse **https://www.pwabuilder.com**, cole o endereço do app e escolha **Package for stores › Android**. Ele gera o pacote (TWA) e um arquivo `assetlinks.json`.
 2. O `assetlinks.json` precisa ficar em `https://SEU-DOMINIO/.well-known/assetlinks.json`, ou seja, na **raiz** do domínio. Em `seuusuario.github.io/mesada` isso não dá. As opções são um domínio próprio (por exemplo `mesadadohenrique.com.br`, apontado para o GitHub Pages) ou um repositório chamado `seuusuario.github.io`. Para vender o app, o domínio próprio é o mais indicado.
-3. Será preciso uma conta de desenvolvedor no Google Play (taxa única de US$ 25) e uma política de privacidade. Se for vender para outras famílias, o app vai precisar de cadastro de família por usuário, porque hoje ele foi feito para uma família só.
+3. Será preciso uma conta de desenvolvedor no Google Play (taxa única de US$ 25) e uma política de privacidade.
