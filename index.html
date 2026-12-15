@@ -65,6 +65,10 @@ label{font-weight:700;font-size:14px;display:block}
 .days{display:flex;gap:4px;flex-wrap:wrap}.days label{display:flex;align-items:center;gap:4px;border:2px solid var(--line);border-radius:10px;padding:6px 8px;font-size:14px}
 .days input{width:auto;min-height:0}
 .dnav{display:flex;align-items:center;gap:8px;margin-bottom:12px}.dnav h2{flex:1;margin:0;text-align:center;font-size:22px}
+.daybox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border-radius:18px;padding:10px 14px;margin:0 0 14px;box-shadow:0 3px 0 var(--line)}
+.daybox .dv{font-family:"Baloo 2";font-weight:800;font-size:28px;line-height:1.1;white-space:nowrap}.daybox .dl{font-size:14px;font-weight:800;color:var(--mute)}
+.daybox .dd{flex:1 1 180px;text-align:right}.daybox .neg{color:var(--coral)}
+@media(max-width:420px){.daybox .dd{text-align:left}}
 .stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stat div{background:var(--card);border-radius:18px;padding:12px}.stat b{display:block;font-family:"Baloo 2";font-size:28px;white-space:nowrap}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
@@ -201,6 +205,18 @@ function capShares(ym,auto){
 }
 // Na mesada por valor máximo, a escala da prova vale como proporção: a nota que leva o maior valor da escala ganha a parte inteira.
 const examFactor=(g,ty)=>{const top=Math.max(0,...typeOf(ty).scale.map(r=>num(r.value)));return top>0?Math.max(0,Math.min(1,examValue(g,ty)/top)):0};
+// Dinheiro ganho num dia, nos dois jeitos de calcular. Somando os dias do mês dá o valor do mês.
+function dayCalc(k){
+  const mc=monthCalc(k.slice(0,7));const ch=S.checks[k]||{};
+  const pts=Object.values(ch).reduce((s,v)=>s+(typeof v==='number'?v:0),0);
+  const lost=mc.pens.filter(x=>x.date===k).reduce((s,x)=>s+num(x.points),0);
+  const ex=mc.ex.filter(e=>e.date===k);const exMoney=ex.reduce((s,e)=>s+(mc.exVal[e.id]||0),0);
+  let act,pen;
+  if(!mc.cap){act=pts*cfg().rate;pen=lost*cfg().rate}
+  else{act=0;for(const[id,v]of Object.entries(ch))if(typeof v==='number'){const p=mc.per[id];if(p&&p.done)act+=(mc.cap.perMoney[id]||0)/p.done}
+    pen=lost*mc.cap.ptVal}
+  return {act,pen,ex,exMoney,total:act-pen+exMoney};
+}
 
 function header(){
   const c=cfg();const mc=monthCalc(today().slice(0,7));
@@ -234,7 +250,9 @@ function vHoje(){
   const max=list.reduce((s,a)=>s+num(a.points),0);
   const dpens=penList().filter(x=>x.date===k);const lost=dpens.reduce((s,x)=>s+num(x.points),0);
   let h='<div class="dnav"><button class="ghost" data-day="-1" aria-label="Dia anterior">◀</button><h2>'+esc(lbl)+'</h2><button class="ghost" data-day="1" aria-label="Próximo dia"'+(k>=today()?' disabled':'')+'>▶</button></div>';
-  h+='<p class="note" style="text-align:center;margin-top:-6px">'+got+' de '+max+' pontos do dia'+(lost?' · −'+lost+' de desconto':'')+(kid()?'':' · toque para marcar')+'</p>';
+  const dc=dayCalc(k);const neg=dc.total<-0.004;
+  const parts=dc.pen>0.004||dc.ex.length?['atividades '+brl.format(dc.act)]:[];if(dc.pen>0.004)parts.push('desconto −'+brl.format(dc.pen));if(dc.ex.length)parts.push((dc.ex.length>1?dc.ex.length+' provas ':'prova ')+brl.format(dc.exMoney));
+  h+='<div class="daybox" role="group" aria-label="Ganho do dia"><div><div class="dl">'+(k===today()?'Ganho hoje':'Ganho no dia')+'</div><div class="dv'+(neg?' neg':'')+'">'+(neg?'−'+brl.format(-dc.total):brl.format(Math.abs(dc.total)<0.005?0:dc.total))+'</div></div><div class="dd note">'+got+' de '+max+' pontos do dia'+(lost?' · −'+lost+' de desconto':'')+(parts.length?'<br>'+esc(parts.join(' · ')):'')+(kid()?'':'<br>toque para marcar')+'</div></div>';
   if(!list.length)h+='<p class="empty">Nenhuma atividade para este dia.'+(!kid()&&!Object.keys(S.acts).length?'<br><a href="#ajustes">Cadastre as atividades em Ajustes</a>':'')+'</p>';
   for(const a of list){const done=typeof ch[a.id]==='number';
     h+='<button class="act'+(done?' done':'')+'" data-chk="'+esc(a.id)+'"'+(kid()?' disabled':'')+'><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><span class="grow"><b>'+esc(a.name)+'</b></span><span class="pts">'+(done?'+'+ch[a.id]:num(a.points))+' pts</span><span class="tick">'+(done?'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 10l4 4 8-9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>':'')+'</span></button>'}
