@@ -44,6 +44,17 @@ Este é o app em formato PWA. Ele se instala no celular como um aplicativo, abre
    - **Filhos com conta própria**: o e-mail do filho e qual perfil é o dele. O filho só consulta e só vê o próprio perfil. O filho não precisa de conta: o perfil funciona sem ela.
 6. Quem tinha os dados no formato antigo (uma família só, até dez/2026): na primeira vez que um dos pais abre a versão nova, o app copia tudo para o perfil do primeiro filho. Os dados antigos continuam guardados.
 
+## Como calcular a mesada (Ajustes › Regras e dinheiro)
+
+Cada filho tem o seu jeito de calcular, e dá para trocar quando quiser. Nada é apagado na troca.
+
+- **Por pontos** (o jeito de sempre): cada ponto vale um valor fixo (ex.: R$ 0,10) e cada prova vale o valor da escala. A mesada é a soma.
+- **Por valor máximo**: você escreve quanto quer pagar no mês, no máximo, e escolhe quanto vai para as atividades e quanto vai para as provas (ex.: 70% e 30%).
+  - As atividades dividem a parte delas sozinhas, pelos pontos e pelos dias de cada uma, ou você desmarca e escreve a parte de cada atividade (precisa somar 100%).
+  - Cada atividade ganha a parte dela conforme é feita nos dias marcados do mês. Pontos perdidos descontam pelo valor médio de um ponto.
+  - As provas do mês dividem a parte das provas em partes iguais. A escala vale como proporção: a nota que leva o maior valor da escala ganha a parte inteira; se 9 vale R$ 20 e 8 vale R$ 15, a nota 8 leva 75%.
+  - Num mês sem prova com nota, a parte das provas não é paga. A mesada nunca passa do valor máximo e nunca fica negativa.
+
 ## Parte 4: instalar no celular
 
 **Android (Chrome):** abra o endereço do app, toque no menu **⋮** e escolha **Instalar app** (ou **Adicionar à tela inicial**). O cofrinho aparece como ícone, e o app abre em tela própria.

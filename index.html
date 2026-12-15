@@ -77,6 +77,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
 .msg{background:var(--coral);color:#fff;padding:10px 14px;border-radius:14px;font-weight:700;margin-bottom:12px}
 .hide{display:none!important}
 .kids{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.kids:empty{display:none}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.mode{display:flex;gap:10px;align-items:flex-start;border:3px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;font-size:16px}
+.mode input{width:auto;min-height:0;margin-top:5px;accent-color:var(--coral)}.mode .note{display:block;font-weight:600}
+.mode:has(input:checked){border-color:var(--coral);background:light-dark(#fff3c4,#2a2f6b)}
+#fCfg:not(.cap) .capOnly,#fCfg.cap .ptsOnly{display:none}
 .kids button{background:light-dark(#fff3c4,#1f2752);color:var(--ink);border:3px solid transparent;padding:4px 14px;min-height:40px;border-radius:99px}
 .kids button.on{background:var(--card);border-color:var(--coral)}
 @media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr) 110px}table{font-size:14px}}
@@ -120,6 +125,7 @@ const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const today=()=>key(new Date());
 const col=c=>COLORS.includes(c)?c:COLORS[0];
+const pct=v=>(Math.round(num(v)*10)/10).toLocaleString('pt-BR')+'%';
 const num=(v,d=0)=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:d};
 const S={auth:'loading',email:'',fam:null,fid:null,cid:null,base:'',kids:{},member:null,cfg:{},acts:{},subs:{},exams:{},checks:{},pens:{},db:null,canWrite:false,preview:false,day:today(),month:today().slice(0,7),loaded:false,openAct:null,openPen:null};
 const kid=()=>!S.canWrite||S.preview;
@@ -158,9 +164,43 @@ function monthCalc(ym){
   const pens=penList().filter(x=>String(x.date||'').startsWith(ym));
   const penPts=pens.reduce((s,x)=>s+num(x.points),0);
   for(const x of pens){const dd=days[parse(x.date).getDate()-1];if(dd)dd.pen=(dd.pen||0)+num(x.points)}
-  const ptsMoney=(pts-penPts)*cfg().rate;
-  return {pts,penPts,pens,possible,per,days,ex,exMoney,ptsMoney,total:ptsMoney+exMoney};
+  const exVal={};
+  if(!isCap()){
+    for(const e of ex)exVal[e.id]=examValue(e.grade,e.type);
+    const ptsMoney=(pts-penPts)*cfg().rate;
+    return {pts,penPts,pens,possible,per,days,ex,exVal,exMoney,ptsMoney,total:ptsMoney+exMoney,cap:null};
+  }
+  /* Mesada por valor máximo: o teto do mês é repartido entre atividades e provas */
+  const cc=capCfg();const actB=cc.cap*cc.act/100,exB=cc.cap-actB;
+  const sh=capShares(ym);const perMoney={};let actMoney=0;
+  for(const a of actList()){const f=sh.full[a.id]||0,s=sh.share[a.id]||0;if(!f||!s)continue;
+    const done=(per[a.id]||{}).done||0;const m=actB*s*Math.min(1,done/f);perMoney[a.id]=m;actMoney+=m}
+  const ptVal=sh.fullPts?actB/sh.fullPts:0;const penMoney=penPts*ptVal;
+  let exMoneyC=0;const slice=ex.length?exB/ex.length:0;
+  for(const e of ex){const v=slice*examFactor(e.grade,e.type);exVal[e.id]=v;exMoneyC+=v}
+  const ptsMoney=actMoney-penMoney;
+  return {pts,penPts,pens,possible,per,days,ex,exVal,exMoney:exMoneyC,ptsMoney,total:Math.max(0,ptsMoney+exMoneyC),
+    cap:{cap:cc.cap,act:cc.act,actB,exB,actMoney,penMoney,ptVal,perMoney,share:sh.share,slice}};
 }
+/* Modo de cálculo: 'points' (cada ponto vale R$ fixo, como sempre foi) ou 'cap' (valor máximo do mês) */
+const isCap=()=>S.cfg.payMode==='cap'&&num(S.cfg.cap,0)>0;
+const capCfg=()=>({cap:Math.max(0,num(S.cfg.cap,0)),act:Math.max(0,Math.min(100,num(S.cfg.capActPct,70))),auto:S.cfg.capAuto!==false,w:S.cfg.capWeights&&typeof S.cfg.capWeights==='object'?S.cfg.capWeights:{}});
+// Vezes que cada atividade ativa está marcada para o mês inteiro (inclusive dias que ainda vão chegar).
+function fullSched(ym){
+  const [y,m]=ym.split('-').map(Number);const last=new Date(y,m,0).getDate();const full={};let fullPts=0;
+  for(const a of actList())if(a.active!==false){let n=0;for(let d=1;d<=last;d++)if(scheduled(a,ym+'-'+pad(d)))n++;full[a.id]=n;fullPts+=n*num(a.points)}
+  return {full,fullPts};
+}
+// Parte de cada atividade no dinheiro das atividades (de 0 a 1). Automático: pontos x vezes no mês.
+function capShares(ym,auto){
+  const {full,fullPts}=fullSched(ym);const cc=capCfg();if(auto==null)auto=cc.auto;
+  const raw={};let tot=0;
+  for(const a of actList())if(a.active!==false){const w=auto?num(a.points)*(full[a.id]||0):Math.max(0,num(cc.w[a.id],0));raw[a.id]=w;tot+=w}
+  const share={};for(const id in raw)share[id]=tot?raw[id]/tot:0;
+  return {share,full,fullPts};
+}
+// Na mesada por valor máximo, a escala da prova vale como proporção: a nota que leva o maior valor da escala ganha a parte inteira.
+const examFactor=(g,ty)=>{const top=Math.max(0,...typeOf(ty).scale.map(r=>num(r.value)));return top>0?Math.max(0,Math.min(1,examValue(g,ty)/top)):0};
 
 function header(){
   const c=cfg();const mc=monthCalc(today().slice(0,7));
@@ -168,7 +208,7 @@ function header(){
   document.title='Mesada';
   document.getElementById('amt').textContent=brl.format(mc.total);
   document.getElementById('amtsub').textContent='ganhos '+(c.name?'de '+c.name+' ':'')+'em '+MN[new Date().getMonth()]+' até agora';
-  document.getElementById('pills').innerHTML='<span class="pill">'+(mc.pts-mc.penPts)+' pontos</span>'+(mc.penPts?'<span class="pill" style="color:#c81d3a">−'+mc.penPts+' de desconto</span>':'')+'<span class="pill">'+brl.format(mc.exMoney)+' das provas</span>';
+  document.getElementById('pills').innerHTML=(mc.cap?'<span class="pill">de até '+brl.format(mc.cap.cap)+'</span>':'')+'<span class="pill">'+(mc.pts-mc.penPts)+' pontos</span>'+(mc.penPts?'<span class="pill" style="color:#c81d3a">−'+mc.penPts+' de desconto</span>':'')+'<span class="pill">'+brl.format(mc.exMoney)+' das provas</span>';
   const r=mc.possible?Math.max(0,Math.min(1,(mc.pts-mc.penPts)/mc.possible)):0;const h=176*r;
   const f=document.getElementById('fill');f.setAttribute('y',220-h);f.setAttribute('height',h);
   let coins='';const n=Math.round(r*9);
@@ -212,28 +252,33 @@ function vHoje(){
 function vMes(){
   const ym=S.month;const[y,m]=ym.split('-').map(Number);const mc=monthCalc(ym);const c=cfg();
   let h='<div class="dnav"><button class="ghost" data-mon="-1" aria-label="Mês anterior">◀</button><h2>'+MN[m-1]+' de '+y+'</h2><button class="ghost" data-mon="1" aria-label="Próximo mês"'+(ym>=today().slice(0,7)?' disabled':'')+'>▶</button></div>';
-  h+='<div class="stat"><div>Total do mês<b>'+brl.format(mc.total)+'</b></div><div>Atividades<b>'+brl.format(mc.ptsMoney)+'</b><span class="note">('+mc.pts+(mc.penPts?' − '+mc.penPts:'')+') pts × '+brl.format(c.rate)+'</span></div><div>Descontos<b style="color:var(--coral)">−'+mc.penPts+' pts</b><span class="note">'+mc.pens.length+' ocorrência(s)</span></div><div>Provas<b>'+brl.format(mc.exMoney)+'</b><span class="note">'+mc.ex.length+' prova(s)</span></div><div>Aproveitamento<b>'+(mc.possible?Math.round(100*mc.pts/mc.possible):0)+'%</b><span class="note">dos pontos possíveis</span></div></div>';
+  const K=mc.cap;
+  if(!K)h+='<div class="stat"><div>Total do mês<b>'+brl.format(mc.total)+'</b></div><div>Atividades<b>'+brl.format(mc.ptsMoney)+'</b><span class="note">('+mc.pts+(mc.penPts?' − '+mc.penPts:'')+') pts × '+brl.format(c.rate)+'</span></div><div>Descontos<b style="color:var(--coral)">−'+mc.penPts+' pts</b><span class="note">'+mc.pens.length+' ocorrência(s)</span></div><div>Provas<b>'+brl.format(mc.exMoney)+'</b><span class="note">'+mc.ex.length+' prova(s)</span></div><div>Aproveitamento<b>'+(mc.possible?Math.round(100*mc.pts/mc.possible):0)+'%</b><span class="note">dos pontos possíveis</span></div></div>';
+  else h+='<div class="stat"><div>Total do mês<b>'+brl.format(mc.total)+'</b><span class="note">de até '+brl.format(K.cap)+'</span></div><div>Atividades<b>'+brl.format(K.actMoney)+'</b><span class="note">'+pct(K.act)+' do máximo: até '+brl.format(K.actB)+'</span></div><div>Descontos<b style="color:var(--coral)">−'+brl.format(K.penMoney)+'</b><span class="note">'+mc.penPts+' pts em '+mc.pens.length+' ocorrência(s)</span></div><div>Provas<b>'+brl.format(mc.exMoney)+'</b><span class="note">'+pct(100-K.act)+' do máximo: até '+brl.format(K.exB)+' · '+mc.ex.length+' prova(s)</span></div><div>Aproveitamento<b>'+(mc.possible?Math.round(100*mc.pts/mc.possible):0)+'%</b><span class="note">dos pontos possíveis</span></div></div>';
   const first=new Date(y,m-1,1).getDay();
   h+='<div class="card"><h3 style="margin-bottom:10px">Calendário</h3><div class="cal">'+DN.map(x=>'<span class="h">'+x.charAt(0)+'</span>').join('')+'<span class="h"></span>'.repeat(first);
   for(const d of mc.days){const r=d.dposs?d.dp/d.dposs:(d.dp>0?1:0);const bg=d.future?'':r>=1?'#2bb673':r>=.5?'#ffc93c':r>0?'#ff9f1c':d.dposs?'#ff5d73':'';
     h+='<span'+(bg?' style="background:'+bg+';color:#1d1a3a"':'')+' title="'+d.dp+' de '+d.dposs+' pts'+(d.pen?' · −'+d.pen:'')+'">'+d.d+(d.pen?'<i style="position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#c81d3a;border:2px solid #fff"></i>':'')+'</span>'}
   h+='</div><p class="note">Verde: tudo feito · amarelo: metade ou mais · laranja: menos da metade · vermelho: nada · bolinha: perdeu pontos</p></div>';
-  h+='<div class="card"><h3>Atividades</h3><table><tr><th>Atividade</th><th class="num">Feitas</th><th class="num">Pontos</th></tr>';
+  h+='<div class="card"><h3>Atividades</h3><table><tr><th>Atividade</th><th class="num">Feitas</th><th class="num">Pontos</th>'+(K?'<th class="num">R$</th>':'')+'</tr>';
   const rows=actList().filter(a=>mc.per[a.id]);
-  for(const a of rows){const p=mc.per[a.id];h+='<tr><td>'+esc(a.name)+'</td><td class="num">'+p.done+' / '+p.sched+'</td><td class="num">'+p.pts+'</td></tr>'}
-  if(!rows.length)h+='<tr><td colspan="3" class="note">Nada marcado neste mês.</td></tr>';
+  for(const a of rows){const p=mc.per[a.id];h+='<tr><td>'+esc(a.name)+(K&&K.share[a.id]!=null?' <span class="note">'+pct(100*K.share[a.id])+'</span>':'')+'</td><td class="num">'+p.done+' / '+p.sched+'</td><td class="num">'+p.pts+'</td>'+(K?'<td class="num">'+brl.format(K.perMoney[a.id]||0)+'</td>':'')+'</tr>'}
+  if(!rows.length)h+='<tr><td colspan="'+(K?4:3)+'" class="note">Nada marcado neste mês.</td></tr>';
+  if(K)h+='<tr><td colspan="4" class="note">Cada atividade tem a sua parte de '+brl.format(K.actB)+' e ganha essa parte conforme é feita nos dias marcados do mês. Cada ponto perdido desconta '+brl.format(K.ptVal)+'.</td></tr>';
   h+='</table></div>';
   if(mc.pens.length){h+='<div class="card"><h3>Pontos perdidos</h3><table>';for(const x of mc.pens){const dd=parse(x.date);h+='<tr><td>'+dd.getDate()+'/'+pad(dd.getMonth()+1)+'</td><td>'+esc(x.reason)+(x.note?' · <span class="note">'+esc(x.note)+'</span>':'')+'</td><td class="num" style="color:var(--coral);font-weight:800">−'+num(x.points)+'</td></tr>'}h+='</table></div>'}
   h+='<div class="card"><h3>Provas do mês</h3><table>';
-  for(const e of mc.ex.sort((a,b)=>String(a.date).localeCompare(b.date)))h+='<tr><td>'+esc((S.subs[e.subjectId]||{}).name||'Matéria')+' · '+esc(e.title)+(e.type&&e.type!=='normal'?' <span class="tag">'+esc(typeOf(e.type).name)+'</span>':'')+'</td><td class="num">'+esc(num(e.grade).toLocaleString('pt-BR'))+'</td><td class="num">'+brl.format(examValue(e.grade,e.type))+'</td></tr>';
+  for(const e of mc.ex.sort((a,b)=>String(a.date).localeCompare(b.date)))h+='<tr><td>'+esc((S.subs[e.subjectId]||{}).name||'Matéria')+' · '+esc(e.title)+(e.type&&e.type!=='normal'?' <span class="tag">'+esc(typeOf(e.type).name)+'</span>':'')+'</td><td class="num">'+esc(num(e.grade).toLocaleString('pt-BR'))+'</td><td class="num">'+brl.format(mc.exVal[e.id]||0)+'</td></tr>';
   if(!mc.ex.length)h+='<tr><td class="note">Nenhuma prova com nota neste mês.</td></tr>';
+  else if(K)h+='<tr><td colspan="3" class="note">As '+mc.ex.length+' prova(s) do mês dividem '+brl.format(K.exB)+' ('+brl.format(K.slice)+' cada), e cada uma leva a parte dela conforme a nota.</td></tr>';
   return h+'</table></div>';
 }
 
 function vEscola(){
   const subs=Object.entries(S.subs).map(([id,s])=>({id,...s})).sort((a,b)=>String(a.name).localeCompare(b.name));
   const exams=Object.entries(S.exams).map(([id,e])=>({id,...e})).sort((a,b)=>String(b.date).localeCompare(a.date));
-  let h='';
+  let h='';const mcs={};const exMoney=e=>{const ym=String(e.date||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(ym))return examValue(e.grade,e.type);mcs[ym]=mcs[ym]||monthCalc(ym);const v=mcs[ym].exVal[e.id];return v==null?examValue(e.grade,e.type):v};
+  if(isCap()){const cc=capCfg();h+='<p class="note" style="margin-top:0">Mesada por valor máximo: as provas de cada mês dividem '+brl.format(cc.cap*(100-cc.act)/100)+', e cada prova leva a parte dela conforme a nota. O valor de uma prova muda quando outra prova do mesmo mês ganha nota.</p>'}
   if(!kid()){
     h+='<div class="card"><h3 style="margin-bottom:10px">Lançar prova</h3><form id="fExam" class="grid2"><div><label for="exS">Matéria</label><select id="exS" required>'+subs.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></div><div><label for="exY">Tipo</label><select id="exY">'+types().map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+'</select></div><div><label for="exT">Prova</label><input id="exT" placeholder="Ex.: Prova 1" required></div><div><label for="exD">Data</label><input id="exD" type="date" value="'+today()+'" required></div><div><label for="exG">Nota (0 a 10)</label><input id="exG" inputmode="decimal" placeholder="deixe vazio se ainda não saiu"></div><div style="align-self:end"><button>Salvar prova</button></div></form></div>';
   }
@@ -245,7 +290,7 @@ function vEscola(){
   if(!kid())h+='<form id="fSub" class="row card"><input id="sbN" class="grow" placeholder="Nova matéria" required style="width:auto"><button>Adicionar</button></form>';
   h+='<h2>Provas</h2>';
   for(const e of exams){const has=e.grade!==''&&e.grade!=null;const s=S.subs[e.subjectId]||{};const dd=e.date?parse(e.date):null;
-    h+='<div class="card row"><span class="badge" style="background:'+col(s.color)+'">'+esc(String(s.name||'?').charAt(0))+'</span><div class="grow"><b>'+esc(s.name||'Matéria')+'</b> · '+esc(e.title)+(e.type&&e.type!=='normal'?' <span class="tag">'+esc(typeOf(e.type).name)+'</span>':'')+'<div class="note">'+(dd?dd.getDate()+'/'+pad(dd.getMonth()+1)+'/'+dd.getFullYear():'')+(has?' · vale '+brl.format(examValue(e.grade,e.type)):' · aguardando nota')+'</div></div>'+(has?'<span class="grade" style="background:'+gradeColor(num(e.grade))+'">'+esc(num(e.grade).toLocaleString('pt-BR'))+'</span>':'');
+    h+='<div class="card row"><span class="badge" style="background:'+col(s.color)+'">'+esc(String(s.name||'?').charAt(0))+'</span><div class="grow"><b>'+esc(s.name||'Matéria')+'</b> · '+esc(e.title)+(e.type&&e.type!=='normal'?' <span class="tag">'+esc(typeOf(e.type).name)+'</span>':'')+'<div class="note">'+(dd?dd.getDate()+'/'+pad(dd.getMonth()+1)+'/'+dd.getFullYear():'')+(has?' · vale '+brl.format(exMoney(e)):' · aguardando nota')+'</div></div>'+(has?'<span class="grade" style="background:'+gradeColor(num(e.grade))+'">'+esc(num(e.grade).toLocaleString('pt-BR'))+'</span>':'');
     if(!kid())h+='<div class="row"><select aria-label="Tipo de prova" data-etype="'+esc(e.id)+'" style="width:auto">'+types().map(t=>'<option value="'+esc(t.id)+'"'+(typeOf(e.type).id===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select><input inputmode="decimal" aria-label="Nota" data-grade="'+esc(e.id)+'" value="'+(has?esc(e.grade):'')+'" placeholder="nota" style="width:80px"><button class="ghost" data-delex="'+esc(e.id)+'" aria-label="Apagar prova">✕</button></div>';
     h+='</div>'}
   if(!exams.length)h+='<p class="empty">Nenhuma prova lançada.</p>';
@@ -263,6 +308,44 @@ function typeBlock(t){
   const n=t.id==='normal';
   return '<div class="tblk" data-type="'+esc(t.id)+'" style="border:2px solid var(--line);border-radius:16px;padding:12px;margin-top:10px">'+(n?'<b>Prova normal</b>':'<div class="row"><input class="grow tname" aria-label="Nome do tipo" value="'+esc(t.name)+'" style="width:auto"><button type="button" class="ghost" data-deltype aria-label="Remover tipo">Remover tipo</button></div>')+'<table class="scl" style="margin-top:6px"><tr><th>Nota mínima</th><th>Vale (R$)</th><th></th></tr>'+[...t.scale].sort((a,b)=>num(b.min)-num(a.min)).map(scRow).join('')+'</table><button type="button" class="ghost" data-addrow style="margin-top:8px">+ Faixa</button></div>';
 }
+const moneyNum=v=>{let t=String(v??'').trim().replace(/[R$\s]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');const n=parseFloat(t);return isFinite(n)?n:0};
+const moneyTxt=v=>num(v)?num(v).toLocaleString('pt-BR',{maximumFractionDigits:2,useGrouping:false}):'';
+// Escolha do jeito de calcular a mesada (por pontos ou por valor máximo) e os percentuais do valor máximo.
+function capBlock(c){
+  const cc=capCfg();const isC=S.cfg.payMode==='cap';
+  const autoSh=capShares(today().slice(0,7),true).share;const acts=actList().filter(a=>a.active!==false);
+  let h='<h3 style="margin:16px 0 6px">Como calcular a mesada</h3><div class="modes">'
+   +'<label class="mode"><input type="radio" name="pm" value="points"'+(isC?'':' checked')+'><span><b>Por pontos</b><span class="note">Cada ponto vale um valor fixo e cada prova vale o valor da escala. A mesada é a soma de tudo.</span></span></label>'
+   +'<label class="mode"><input type="radio" name="pm" value="cap"'+(isC?' checked':'')+'><span><b>Por valor máximo</b><span class="note">Você diz quanto quer pagar no mês, no máximo, e o app reparte esse valor entre as atividades e as provas.</span></span></label></div>';
+  h+='<div class="ptsOnly grid2" style="margin-top:10px"><div><label for="cfR">Valor de 1 ponto (R$)</label><input id="cfR" inputmode="decimal" value="'+esc(c.rate.toLocaleString('pt-BR'))+'"></div></div>';
+  h+='<div class="capOnly" style="margin-top:10px"><div class="grid2"><div><label for="cfC">Valor máximo do mês (R$)</label><input id="cfC" inputmode="decimal" value="'+esc(moneyTxt(cc.cap))+'" placeholder="Ex.: 100"></div></div>'
+   +'<label for="cfA" style="margin-top:12px">Quanto vai para as atividades e quanto vai para as provas</label><input id="cfA" type="range" min="0" max="100" step="1" value="'+Math.round(cc.act)+'" style="padding:0;min-height:36px;border:0;background:none;accent-color:var(--coral)">'
+   +'<div class="row"><span class="pill" id="cfAt" style="border:2px solid var(--line)"></span><span class="pill" id="cfPt" style="border:2px solid var(--line)"></span></div>'
+   +'<label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:12px"><input type="checkbox" id="cfAuto"'+(cc.auto?' checked':'')+' style="width:auto;min-height:0">Repartir entre as atividades sozinho, pelos pontos e pelos dias de cada uma</label>'
+   +'<table id="capW" style="margin-top:6px"><tr><th>Atividade</th><th class="num">Parte</th><th class="num">Até</th></tr>';
+  for(const a of acts){const v=cc.auto||cc.w[a.id]==null?Math.round(1000*(autoSh[a.id]||0))/10:num(cc.w[a.id]);
+    h+='<tr><td>'+esc(a.name)+'</td><td class="num" style="width:120px"><div class="row" style="flex-wrap:nowrap;gap:4px;justify-content:flex-end"><input data-w="'+esc(a.id)+'" inputmode="decimal" aria-label="Porcentagem de '+esc(a.name)+'" value="'+esc(String(v).replace('.',','))+'" style="width:76px;text-align:right"'+(cc.auto?' disabled':'')+'>%</div></td><td class="num" data-wm="'+esc(a.id)+'"></td></tr>'}
+  if(!acts.length)h+='<tr><td colspan="3" class="note">Cadastre as atividades acima para repartir o valor.</td></tr>';
+  h+='</table><p class="note" id="capTot"></p>'
+   +'<p class="note">Cada atividade ganha a parte dela conforme é feita nos dias marcados do mês. Pontos perdidos descontam pelo valor médio de um ponto. As provas do mês dividem a parte das provas, e cada uma leva a sua parte conforme a nota. Num mês sem prova com nota, a parte das provas não é paga.</p>'
+   +'<p class="note" id="capMax" style="font-weight:800;color:var(--ink)"></p></div>';
+  return h;
+}
+// Atualiza os números do valor máximo enquanto o pai ou a mãe mexe no formulário (ainda sem salvar).
+function capLive(f){
+  if(!f||f.id!=='fCfg'||!f.cfC)return;
+  const capV=moneyNum(f.cfC.value),act=Math.round(num(f.cfA.value,70)),auto=f.cfAuto.checked;
+  const actB=capV*act/100,exB=capV-actB;
+  document.getElementById('cfAt').textContent='Atividades '+act+'% · '+brl.format(actB);
+  document.getElementById('cfPt').textContent='Provas '+(100-act)+'% · '+brl.format(exB);
+  const autoSh=capShares(today().slice(0,7),true).share;const ins=[...f.querySelectorAll('[data-w]')];let tot=0;
+  for(const i of ins){if(auto)i.value=String(Math.round(1000*(autoSh[i.dataset.w]||0))/10).replace('.',',');i.disabled=auto;tot+=Math.max(0,num(i.value))}
+  for(const i of ins){const td=[...f.querySelectorAll('[data-wm]')].find(x=>x.dataset.wm===i.dataset.w);if(td)td.textContent=brl.format(tot?actB*Math.max(0,num(i.value))/tot:0)}
+  const ok=!ins.length||Math.abs(tot-100)<=0.5;
+  const t=document.getElementById('capTot');t.textContent=ins.length?'Total das atividades: '+pct(tot)+(ok?'':'. Ajuste para dar 100%.'):'';t.style.color=ok?'':'var(--coral)';t.style.fontWeight=ok?'':'800';
+  const nm=f.cfN.value.trim()||'a criança';
+  document.getElementById('capMax').textContent=capV>0?'Fazendo todas as atividades e tirando a nota máxima nas provas, '+nm+' recebe '+brl.format(capV)+' no mês: '+brl.format(actB)+' das atividades e '+brl.format(exB)+' das provas.':'Escreva o valor máximo do mês.';
+}
 function vAjustes(){
   if(kid())return '<p class="empty">Só os pais mexem aqui.</p>'+(S.preview?'<p style="text-align:center"><button data-prev>Sair do modo filho</button></p>':'')+'<p style="text-align:center"><button class="ghost" data-logout>Sair da conta</button></p>';
   const c=cfg();
@@ -270,13 +353,15 @@ function vAjustes(){
   if(S.cid){
   h+='<div class="card row"><div class="grow"><b>Ver como '+(c.name?esc(c.name):'a criança')+' vê</b><div class="note">Mostra o app só para consulta, sem botões.</div></div><button data-prev>Modo filho</button></div>';
   h+='<h2>Atividades'+(c.name?' de '+esc(c.name):'')+'</h2>';
+  const capSh=isCap()?capShares(today().slice(0,7)):null;
   for(const a of actList().filter(a=>a.active!==false)){
     if(S.openAct===a.id){h+=actForm(a);continue}
     const days=Array.isArray(a.days)?a.days:[0,1,2,3,4,5,6];
-    h+='<div class="card row"><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><div class="grow"><b>'+esc(a.name)+'</b><div class="note">'+num(a.points)+' pts · '+(days.length===7?'todo dia':days.map(i=>DN[i]).join(', '))+'</div></div><button class="ghost" data-edit="'+esc(a.id)+'">Editar</button></div>'}
+    h+='<div class="card row"><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><div class="grow"><b>'+esc(a.name)+'</b><div class="note">'+num(a.points)+' pts · '+(days.length===7?'todo dia':days.map(i=>DN[i]).join(', '))+(capSh?' · '+pct(100*(capSh.share[a.id]||0))+' do valor das atividades':'')+'</div></div><button class="ghost" data-edit="'+esc(a.id)+'">Editar</button></div>'}
   h+=S.openAct==='new'?actForm({}):'<p><button data-edit="new">+ Nova atividade</button></p>';
-  h+='<h2 style="margin-top:20px">Regras e dinheiro'+(c.name?' de '+esc(c.name):'')+'</h2><form id="fCfg" class="card"><div class="grid2"><div><label for="cfN">Nome da criança</label><input id="cfN" value="'+esc(c.name)+'" placeholder="Ex.: Henrique"></div><div><label for="cfR">Valor de 1 ponto (R$)</label><input id="cfR" inputmode="decimal" value="'+esc(c.rate.toLocaleString('pt-BR'))+'"></div></div>';
-  h+='<h3 style="margin:16px 0 6px">Tipos de prova e escalas</h3><p class="note">Cada prova vale o valor da primeira faixa em que a nota se encaixa (nota igual ou maior que a mínima). Cada tipo de prova tem a sua escala.</p><div id="tps">'+types().map(typeBlock).join('')+'</div>';
+  h+='<h2 style="margin-top:20px">Regras e dinheiro'+(c.name?' de '+esc(c.name):'')+'</h2><form id="fCfg" class="card'+(S.cfg.payMode==='cap'?' cap':'')+'"><div class="grid2"><div><label for="cfN">Nome da criança</label><input id="cfN" value="'+esc(c.name)+'" placeholder="Ex.: Henrique"></div></div>';
+  h+=capBlock(c);
+  h+='<h3 style="margin:16px 0 6px">Tipos de prova e escalas</h3><p class="note">Cada prova vale o valor da primeira faixa em que a nota se encaixa (nota igual ou maior que a mínima). Cada tipo de prova tem a sua escala.</p><p class="note capOnly">Na mesada por valor máximo, a escala vale como proporção: a nota que leva o maior valor da escala ganha a parte inteira daquela prova, e as outras notas ganham a mesma proporção. Ex.: se 9 vale R$ 20 e 8 vale R$ 15, a nota 8 leva 75% da parte da prova.</p><div id="tps">'+types().map(typeBlock).join('')+'</div>';
   h+='<p><button type="button" class="ghost" data-addtype>+ Novo tipo de prova</button></p>';
   h+='<h3 style="margin:18px 0 6px">Motivos de pontos perdidos</h3><p class="note">O valor é sugerido ao escolher o motivo e pode ser mudado na hora.</p><table id="rsn"><tr><th>Motivo</th><th>Pontos</th><th></th></tr>'+reasons().map(rsRow).join('')+'</table><button type="button" class="ghost" data-addrsn style="margin-top:8px">+ Motivo</button>';
   h+='<div class="row" style="margin-top:14px"><button>Salvar ajustes</button></div></form>';
@@ -314,6 +399,7 @@ function render(){
   if(!S.cid){el.innerHTML=kid()?'<p class="empty">Seu perfil ainda não foi ligado a esta conta. Peça para o pai ou a mãe escolher o seu nome em Ajustes › Família.</p><p style="text-align:center"><button class="ghost" data-logout>Sair da conta</button></p>':(S.kidsLoaded?(view==='ajustes'?vAjustes():'<p class="empty">Nenhum filho cadastrado ainda. <a href="#ajustes">Adicione em Ajustes › Filhos</a>.</p>'):'<p class="empty">Carregando…</p>');return}
   if(!S.loaded){el.innerHTML='<p class="empty">Carregando…</p>';return}
   el.innerHTML=({hoje:vHoje,mes:vMes,escola:vEscola,ajustes:vAjustes})[view]();
+  if(view==='ajustes')capLive(document.getElementById('fCfg'));
 }
 
 /* events */
@@ -359,14 +445,19 @@ V.addEventListener('submit',e=>{
     if(!days.length){note('Escolha pelo menos um dia.');return}
     const data={name:f.n.value.trim(),points:Math.max(0,Math.round(num(f.p.value))),color:f.c.value,days,active:true};
     let id=f.dataset.id;if(!id){id='a'+Date.now().toString(36);data.created=today();data.order=Date.now()}
-    S.acts[id]={...(S.acts[id]||{}),...data};S.openAct=null;render();
+    const isNew=!f.dataset.id;S.acts[id]={...(S.acts[id]||{}),...data};S.openAct=null;render();
     write('activities/'+id,()=>S.db.doc('activities/'+id).set(S.acts[id]));
+    if(isNew&&isCap()&&!capCfg().auto)note('Atividade salva. No valor máximo ela começa com 0%: ajuste as partes em Regras e dinheiro.');
   }else if(f.id==='fCfg'){
     const rd=b=>[...b.querySelectorAll('.scl tr')].slice(1).map(tr=>{const i=tr.querySelectorAll('input');return{min:num(i[0].value),value:num(i[1].value)}});
     const blks=[...f.querySelectorAll('.tblk')];
     const scale=rd(blks.find(b=>b.dataset.type==='normal'));
     const tps=blks.filter(b=>b.dataset.type!=='normal').map(b=>({id:b.dataset.type,name:b.querySelector('.tname').value.trim()||'Prova especial',scale:rd(b)}));
-    const data={order:S.cfg.order??Date.now(),childName:f.cfN.value.trim(),pointValue:num(f.cfR.value,0.1),scale,types:tps,reasons:[...f.querySelectorAll('#rsn tr')].slice(1).map(tr=>{const i=tr.querySelectorAll('input');return{name:i[0].value.trim(),points:Math.max(0,Math.round(num(i[1].value)))}}).filter(r=>r.name)};
+    const mode=f.pm.value==='cap'?'cap':'points';const capV=Math.round(100*moneyNum(f.cfC.value))/100;const actP=Math.max(0,Math.min(100,Math.round(num(f.cfA.value,70))));const auto=f.cfAuto.checked;
+    const w={};let wt=0;for(const i of f.querySelectorAll('[data-w]')){const v=Math.max(0,num(i.value));w[i.dataset.w]=v;wt+=v}
+    if(mode==='cap'){if(!(capV>0)){note('Escreva o valor máximo do mês.');f.cfC.focus();return}
+      if(!auto&&Object.keys(w).length&&Math.abs(wt-100)>0.5){note('As partes das atividades somam '+pct(wt)+'. Ajuste para dar 100%.');return}}
+    const data={...S.cfg,order:S.cfg.order??Date.now(),childName:f.cfN.value.trim(),pointValue:num(f.cfR.value,0.1),payMode:mode,cap:capV,capActPct:actP,capAuto:auto,capWeights:w,scale,types:tps,reasons:[...f.querySelectorAll('#rsn tr')].slice(1).map(tr=>{const i=tr.querySelectorAll('input');return{name:i[0].value.trim(),points:Math.max(0,Math.round(num(i[1].value)))}}).filter(r=>r.name)};
     S.cfg=data;render();note('Salvo!');write('config/main',()=>S.db.doc('config/main').set(data));
   }else if(f.classList.contains('fPen')){
     const p=Math.round(num(f.p.value));if(p<=0){note('Informe quantos pontos remover.');return}
@@ -401,7 +492,10 @@ V.addEventListener('submit',e=>{
     S.exams[id]=data;render();write('exams/'+id,()=>S.db.doc('exams/'+id).set(data));
   }
 });
+V.addEventListener('input',e=>{const f=e.target.form;if(f&&f.id==='fCfg'&&e.target.closest('.capOnly,#cfN'))capLive(f)});
 V.addEventListener('change',e=>{const t=e.target;
+  if(t.name==='pm'&&t.form&&t.form.id==='fCfg'){t.form.classList.toggle('cap',t.value==='cap');capLive(t.form);return}
+  if(t.id==='cfAuto'){capLive(t.form);return}
   if(t.name==='r'&&t.closest('.fPen')){const o=t.selectedOptions[0];if(o)t.form.p.value=o.dataset.p;return}
   if(t.dataset.etype){const id=t.dataset.etype;const data={...S.exams[id],type:t.value};S.exams[id]=data;render();write('exams/'+id,()=>S.db.doc('exams/'+id).set(data));return}
   if(!t.dataset.grade)return;const id=t.dataset.grade;const v=t.value.trim();
@@ -535,7 +629,7 @@ render();
   S.addChild=async(name,copy)=>{
     const cid=id36('c'),base='families/'+S.fid+'/children/'+cid;const t=today();
     const d={childName:name,order:Date.now()};
-    if(copy)for(const k of['pointValue','scale','types','reasons'])if(S.cfg[k]!==undefined)d[k]=S.cfg[k];
+    if(copy)for(const k of['pointValue','scale','types','reasons','payMode','cap','capActPct','capAuto','capWeights'])if(S.cfg[k]!==undefined)d[k]=S.cfg[k];
     const ops=[[base,d]];
     if(copy){for(const a of actList().filter(a=>a.active!==false)){const{id,...x}=a;ops.push([base+'/activities/'+id,{...x,created:t}])}
       for(const[id,x]of Object.entries(S.subs))ops.push([base+'/subjects/'+id,x])}
