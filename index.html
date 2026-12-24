@@ -52,6 +52,11 @@ textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border
 .act{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;border:3px solid var(--line);margin-bottom:10px;background:var(--card);width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:64px}
 .act.done{border-color:var(--leaf);background:light-dark(#e6f8ee,#173d36)}
 .act:disabled{cursor:default}
+.act.wait{border-color:var(--sun);border-style:dashed;background:light-dark(#fff6d6,#38335a)}.act.no{border-color:var(--coral)}
+.act .st{display:block;font-size:14px;font-weight:700;color:var(--mute)}
+.wait .tick{background:var(--sun);border-color:var(--sun);color:#1d1a3a}
+.cnt{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--coral);color:#fff;font-size:14px;line-height:22px;text-align:center}
+.apr{border:3px solid var(--sun)}.apr .it{padding:10px 0;border-top:1px solid var(--line)}.apr .it .grow{flex:10 1 200px}.apr .it button{flex:1 1 110px;max-width:200px}
 .badge{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-family:"Baloo 2";font-weight:800;font-size:22px;color:#fff}
 .tick{flex:none;width:36px;height:36px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center}
 .done .tick{background:var(--leaf);border-color:var(--leaf)}
@@ -88,7 +93,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
 #fCfg:not(.cap) .capOnly,#fCfg.cap .ptsOnly{display:none}
 .kids button{background:light-dark(#fff3c4,#1f2752);color:var(--ink);border:3px solid transparent;padding:4px 14px;min-height:40px;border-radius:99px}
 .kids button.on{background:var(--card);border-color:var(--coral)}
-@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr) 110px}table{font-size:14px}}
+@media(max-width:600px){.apr .it .grow{flex-basis:100%}.apr .it button{max-width:none}.hero{grid-template-columns:minmax(0,1fr) 110px}table{font-size:14px}}
 @media(prefers-reduced-motion:no-preference){#fill{transition:y .8s ease,height .8s ease}.act{transition:background .2s}}
 </style>
 </head>
@@ -131,7 +136,7 @@ const today=()=>key(new Date());
 const col=c=>COLORS.includes(c)?c:COLORS[0];
 const pct=v=>(Math.round(num(v)*10)/10).toLocaleString('pt-BR')+'%';
 const num=(v,d=0)=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:d};
-const S={auth:'loading',email:'',fam:null,fid:null,cid:null,base:'',kids:{},member:null,cfg:{},acts:{},subs:{},exams:{},checks:{},pens:{},db:null,canWrite:false,preview:false,day:today(),month:today().slice(0,7),loaded:false,openAct:null,openPen:null};
+const S={auth:'loading',email:'',fam:null,fid:null,cid:null,base:'',kids:{},member:null,cfg:{},acts:{},subs:{},exams:{},checks:{},pens:{},db:null,pendAll:{},canWrite:false,preview:false,day:today(),month:today().slice(0,7),loaded:false,openAct:null,openPen:null};
 const kid=()=>!S.canWrite||S.preview;
 const cfg=()=>({name:String(S.cfg.childName||'').trim(),rate:num(S.cfg.pointValue,0.10),scale:Array.isArray(S.cfg.scale)&&S.cfg.scale.length?S.cfg.scale:[{min:9,value:20},{min:8,value:15},{min:7,value:10},{min:6,value:5},{min:0,value:0}]});
 const DEFTYPES=[{id:'simulado',name:'Simulado',scale:[{min:10,value:50},{min:9,value:30},{min:8,value:20},{min:7,value:10},{min:0,value:0}]}];
@@ -142,6 +147,29 @@ const gradeColor=g=>g>=9?'#2bb673':g>=7?'#2ec4f1':g>=6?'#ff9f1c':'#ff5d73';
 const penList=()=>Object.entries(S.pens).map(([id,x])=>({id,...x})).sort((a,b)=>String(b.date).localeCompare(a.date)||(b.at||0)-(a.at||0));
 const actList=()=>Object.entries(S.acts).map(([id,a])=>({id,...a})).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(b.name));
 const scheduled=(a,k)=>a.active!==false&&(Array.isArray(a.days)?a.days:[0,1,2,3,4,5,6]).includes(parse(k).getDay())&&(!a.created||a.created<=k);
+
+/* Marcações do filho: ficam em pending/{dia} como {atividade: 'p' (esperando os pais) ou 'n' (não aprovada)}.
+   Não entram em nenhuma conta. Só viram pontos quando um dos pais aprova e a marcação passa para checks/{dia}. */
+const pend=()=>S.pendAll[S.cid]||{};
+const waitCount=m=>Object.values(m||{}).reduce((s,d)=>s+Object.values(d||{}).filter(v=>v==='p').length,0);
+const waitList=()=>{const o=[];for(const[k,d]of Object.entries(pend()))for(const[id,v]of Object.entries(d||{}))if(v==='p'&&S.acts[id])o.push({k,id,a:S.acts[id]});
+  return o.sort((x,y)=>y.k.localeCompare(x.k)||(x.a.order??0)-(y.a.order??0)||String(x.a.name).localeCompare(y.a.name))};
+// Muda só as atividades tocadas (null apaga), então pais e filho podem mexer no mesmo dia sem um apagar o do outro.
+function patch(ops){
+  if(!S.db){note('Sem conexão com os dados.');return Promise.resolve()}
+  for(const[path,o]of ops){const[c,k]=path.split('/');const all=c==='checks'?S.checks:(S.pendAll[S.cid]=S.pendAll[S.cid]||{});const cur={...(all[k]||{})};
+    for(const[id,v]of Object.entries(o)){if(v===null)delete cur[id];else cur[id]=v}all[k]=cur}
+  render();
+  return S.db.patch(ops).catch(e=>{
+    if(e&&e.code==='permission-denied'){
+      if(!S.canWrite){note('Sua marcação ainda não pode ser salva. Peça para o pai ou a mãe liberar as marcações nas regras do Firebase.');return}
+      S.canWrite=false;note('Você só pode consultar este app.');render()}
+    else note('Não consegui salvar ('+(e&&e.code||'erro')+'). Tente de novo.')});
+}
+// Aprovar: a marcação sai da espera e vale os pontos da atividade.
+const approve=items=>{const by={};for(const{k,id}of items){(by[k]=by[k]||[]).push(id)}
+  const ops=[];for(const k in by){const c={},p={};for(const id of by[k]){c[id]=num((S.acts[id]||{}).points);p[id]=null}ops.push(['checks/'+k,c],['pending/'+k,p])}
+  return ops.length?patch(ops):Promise.resolve()};
 
 /* writes: one at a time per document */
 const chains={};
@@ -231,7 +259,7 @@ function header(){
   for(let i=0;i<n;i++){const cx=55+(i%3)*45+(Math.floor(i/3)%2)*20,cy=205-Math.floor(i/3)*24;coins+='<circle cx="'+cx+'" cy="'+cy+'" r="15" fill="#ffc93c" stroke="#b7791f" stroke-width="3"/><text x="'+cx+'" y="'+(cy+5)+'" text-anchor="middle" font-size="14" font-weight="800" fill="#b7791f">$</text>'}
   document.getElementById('coins').innerHTML=coins;
   const kb=document.getElementById('kidbar');const kl=kidList();
-  kb.innerHTML=S.auth==='in'&&!kid()&&kl.length?kl.map(k=>'<button data-kid="'+esc(k.id)+'"'+(k.id===S.cid?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+esc(String(k.childName||'Sem nome').trim()||'Sem nome')+'</button>').join('')+'<button data-goadd aria-label="Adicionar filho">+</button>':'';
+  kb.innerHTML=S.auth==='in'&&!kid()&&kl.length?kl.map(k=>'<button data-kid="'+esc(k.id)+'"'+(k.id===S.cid?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+esc(String(k.childName||'Sem nome').trim()||'Sem nome')+(waitCount(S.pendAll[k.id])?'<span class="cnt" aria-label="'+waitCount(S.pendAll[k.id])+' para aprovar">'+waitCount(S.pendAll[k.id])+'</span>':'')+'</button>').join('')+'<button data-goadd aria-label="Adicionar filho">+</button>':'';
 }
 const kidList=()=>Object.entries(S.kids).map(([id,k])=>({id,...k})).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.childName).localeCompare(b.childName));
 
@@ -242,20 +270,31 @@ function penForm(x){
   const opts=(ed&&!rs.some(r=>r.name===cur)?[{name:cur,points:x.points}]:[]).concat(rs);
   return '<form class="fPen grid2" data-id="'+esc(x.id||'')+'" style="margin-top:10px'+(ed?';padding:10px;border:2px dashed var(--coral);border-radius:14px':'')+'"><div><label>Motivo</label><select name="r">'+opts.map(r=>'<option value="'+esc(r.name)+'" data-p="'+num(r.points)+'"'+(r.name===cur?' selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></div><div><label>Pontos a remover</label><input name="p" inputmode="numeric" value="'+esc(ed?num(x.points):num(rs[0].points))+'" required></div><div style="grid-column:1/-1"><label>O que aconteceu (opcional)</label><input name="n" value="'+esc(x.note||'')+'" placeholder="Ex.: respondeu mal à mãe"></div><div class="row">'+(ed?'<button>Salvar</button><button type="button" class="ghost" data-cancelpen>Cancelar</button>':'<button class="warn">Remover pontos</button>')+'</div></form>';
 }
+// Cartão dos pais: tudo o que o filho marcou e ainda espera resposta, de qualquer dia.
+function approveCard(){
+  const w=waitList();if(!w.length)return '';const n=cfg().name;
+  const when=k=>{const d=parse(k);return k===today()?'hoje':DN[d.getDay()]+', '+d.getDate()+'/'+pad(d.getMonth()+1)};
+  let h='<div class="card apr"><div class="row" style="margin-bottom:10px"><h3 class="grow">Para aprovar<span class="cnt">'+w.length+'</span><div class="note" style="font-family:Nunito,system-ui,sans-serif;line-height:1.4;margin-top:4px">'+(n?esc(n)+' marcou. ':'')+'Só vale depois que você aprovar.</div></h3>'+(w.length>1?'<button data-okall>Aprovar todas</button>':'')+'</div>';
+  for(const x of w){const at=' data-k="'+esc(x.k)+'" data-id="'+esc(x.id)+'"';h+='<div class="row it"><span class="grow"><b>'+esc(x.a.name)+'</b><div class="note">'+esc(when(x.k))+' · '+num(x.a.points)+' pts</div></span><button data-ok'+at+' aria-label="Aprovar '+esc(x.a.name)+'">Aprovar</button><button class="ghost" data-no'+at+' aria-label="Recusar '+esc(x.a.name)+'">Recusar</button></div>'}
+  return h+'</div>';
+}
 function vHoje(){
-  const k=S.day;const d=parse(k);const ch=S.checks[k]||{};
-  const list=actList().filter(a=>scheduled(a,k)||typeof ch[a.id]==='number');
+  const k=S.day;const d=parse(k);const ch=S.checks[k]||{};const pd=pend()[k]||{};
+  const list=actList().filter(a=>scheduled(a,k)||typeof ch[a.id]==='number'||pd[a.id]==='p');
   const lbl=k===today()?'Hoje':DN[d.getDay()]+', '+d.getDate()+' de '+MN[d.getMonth()];
   const got=list.reduce((s,a)=>s+(typeof ch[a.id]==='number'?ch[a.id]:0),0);
   const max=list.reduce((s,a)=>s+num(a.points),0);
   const dpens=penList().filter(x=>x.date===k);const lost=dpens.reduce((s,x)=>s+num(x.points),0);
   let h='<div class="dnav"><button class="ghost" data-day="-1" aria-label="Dia anterior">◀</button><h2>'+esc(lbl)+'</h2><button class="ghost" data-day="1" aria-label="Próximo dia"'+(k>=today()?' disabled':'')+'>▶</button></div>';
+  const wt=list.filter(a=>pd[a.id]==='p'&&typeof ch[a.id]!=='number').length;
+  if(!kid())h+=approveCard();
   const dc=dayCalc(k);const neg=dc.total<-0.004;
   const parts=dc.pen>0.004||dc.ex.length?['atividades '+brl.format(dc.act)]:[];if(dc.pen>0.004)parts.push('desconto −'+brl.format(dc.pen));if(dc.ex.length)parts.push((dc.ex.length>1?dc.ex.length+' provas ':'prova ')+brl.format(dc.exMoney));
-  h+='<div class="daybox" role="group" aria-label="Ganho do dia"><div><div class="dl">'+(k===today()?'Ganho hoje':'Ganho no dia')+'</div><div class="dv'+(neg?' neg':'')+'">'+(neg?'−'+brl.format(-dc.total):brl.format(Math.abs(dc.total)<0.005?0:dc.total))+'</div></div><div class="dd note">'+got+' de '+max+' pontos do dia'+(lost?' · −'+lost+' de desconto':'')+(parts.length?'<br>'+esc(parts.join(' · ')):'')+(kid()?'':'<br>toque para marcar')+'</div></div>';
+  h+='<div class="daybox" role="group" aria-label="Ganho do dia"><div><div class="dl">'+(k===today()?'Ganho hoje':'Ganho no dia')+'</div><div class="dv'+(neg?' neg':'')+'">'+(neg?'−'+brl.format(-dc.total):brl.format(Math.abs(dc.total)<0.005?0:dc.total))+'</div></div><div class="dd note">'+got+' de '+max+' pontos do dia'+(lost?' · −'+lost+' de desconto':'')+(parts.length?'<br>'+esc(parts.join(' · ')):'')+(wt?'<br><b>'+wt+(wt>1?' marcadas esperando':' marcada esperando')+' aprovação</b>':'')+(kid()?'<br>toque no que você fez':'<br>toque para marcar')+'</div></div>';
   if(!list.length)h+='<p class="empty">Nenhuma atividade para este dia.'+(!kid()&&!Object.keys(S.acts).length?'<br><a href="#ajustes">Cadastre as atividades em Ajustes</a>':'')+'</p>';
-  for(const a of list){const done=typeof ch[a.id]==='number';
-    h+='<button class="act'+(done?' done':'')+'" data-chk="'+esc(a.id)+'"'+(kid()?' disabled':'')+'><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><span class="grow"><b>'+esc(a.name)+'</b></span><span class="pts">'+(done?'+'+ch[a.id]:num(a.points))+' pts</span><span class="tick">'+(done?'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 10l4 4 8-9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>':'')+'</span></button>'}
+  for(const a of list){const done=typeof ch[a.id]==='number',wait=!done&&pd[a.id]==='p',no=!done&&pd[a.id]==='n';
+    const st=wait?(kid()?'esperando os pais aprovarem':(cfg().name?esc(cfg().name)+' marcou':'marcada no modo filho')+' · toque para aprovar'):no?(kid()?'não aprovada · toque para marcar de novo':'não aprovada'):'';
+    h+='<button class="act'+(done?' done':wait?' wait':no?' no':'')+'" data-chk="'+esc(a.id)+'"'+(kid()&&done?' disabled':'')+' aria-pressed="'+(done||wait)+'"><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><span class="grow"><b>'+esc(a.name)+'</b>'+(st?'<span class="st">'+st+'</span>':'')+'</span><span class="pts">'+(done?'+'+ch[a.id]:num(a.points))+' pts</span><span class="tick">'+(done?'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 10l4 4 8-9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>':wait?'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 4v6l4 3" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>':'')+'</span></button>'}
   if(dpens.length||!kid()){
     h+='<div class="card" style="margin-top:18px;border:3px solid var(--coral)"><h3 style="margin-bottom:8px">Pontos perdidos</h3>';
     for(const x of dpens){if(!kid()&&S.openPen===x.id){h+=penForm(x);continue}
@@ -369,7 +408,7 @@ function vAjustes(){
   const c=cfg();
   let h='';
   if(S.cid){
-  h+='<div class="card row"><div class="grow"><b>Ver como '+(c.name?esc(c.name):'a criança')+' vê</b><div class="note">Mostra o app só para consulta, sem botões.</div></div><button data-prev>Modo filho</button></div>';
+  h+='<div class="card row"><div class="grow"><b>Ver como '+(c.name?esc(c.name):'a criança')+' vê</b><div class="note">Mostra o app como o filho vê. O que for marcado lá fica esperando a sua aprovação.</div></div><button data-prev>Modo filho</button></div>';
   h+='<h2>Atividades'+(c.name?' de '+esc(c.name):'')+'</h2>';
   const capSh=isCap()?capShares(today().slice(0,7)):null;
   for(const a of actList().filter(a=>a.active!==false)){
@@ -390,7 +429,7 @@ function vAjustes(){
   h+='<form id="fKid" style="margin-top:12px"><label for="kdN">Adicionar filho</label><div class="row"><input id="kdN" class="grow" placeholder="Nome" required style="width:auto"><button>Adicionar</button></div>'+(S.cid?'<label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px"><input type="checkbox" id="kdC" checked style="width:auto;min-height:0">Começar com as mesmas atividades, matérias e regras de '+esc(c.name||'quem está aberto agora')+'</label>':'')+'<p class="note" style="margin:6px 0 0">Cada filho tem pontos, provas, descontos e mesada separados. Para trocar, toque no nome dele lá no alto.</p></form></div>';
   const kidOf=fam.kidOf||{};
   const kRow=(em,c)=>'<tr><td><input type="email" aria-label="E-mail do filho" value="'+esc(em)+'" placeholder="e-mail do filho"></td><td style="width:40%"><select aria-label="Perfil">'+kl.map(k=>'<option value="'+esc(k.id)+'"'+(k.id===c?' selected':'')+'>'+esc(k.childName||'Sem nome')+'</option>').join('')+'</select></td><td style="width:56px"><button type="button" class="ghost" data-delrow aria-label="Remover">✕</button></td></tr>';
-  h+='<h2 style="margin-top:20px" id="familia">Família</h2><form id="fFam" class="card"><label for="fmN">Nome da família</label><input id="fmN" value="'+esc(fam.name||'')+'" placeholder="Ex.: Família Silva"><p class="note">Quem estiver aqui entra direto, com conta Google ou com qualquer e-mail e senha (o mesmo e-mail daqui).</p><label for="fmP">Pais (marcam e editam tudo), um e-mail por linha</label><textarea id="fmP">'+esc((fam.parents||[S.email]).join('\n'))+'</textarea><label style="margin-top:10px">Filhos com conta própria (só consultam o próprio perfil)</label><table id="fmK">'+(fam.kids||[]).map(em=>kRow(em,kidOf[em])).join('')+'</table><button type="button" class="ghost" data-addkid style="margin-top:8px"'+(kl.length?'':' disabled')+'>+ E-mail de filho</button><p class="note">O filho não precisa ter e-mail: o perfil funciona mesmo sem conta.</p><div class="row" style="margin-top:10px"><button>Salvar família</button></div></form>';
+  h+='<h2 style="margin-top:20px" id="familia">Família</h2><form id="fFam" class="card"><label for="fmN">Nome da família</label><input id="fmN" value="'+esc(fam.name||'')+'" placeholder="Ex.: Família Silva"><p class="note">Quem estiver aqui entra direto, com conta Google ou com qualquer e-mail e senha (o mesmo e-mail daqui).</p><label for="fmP">Pais (marcam e editam tudo), um e-mail por linha</label><textarea id="fmP">'+esc((fam.parents||[S.email]).join('\n'))+'</textarea><label style="margin-top:10px">Filhos com conta própria (veem o próprio perfil e marcam o que fizeram, para os pais aprovarem)</label><table id="fmK">'+(fam.kids||[]).map(em=>kRow(em,kidOf[em])).join('')+'</table><button type="button" class="ghost" data-addkid style="margin-top:8px"'+(kl.length?'':' disabled')+'>+ E-mail de filho</button><p class="note">O filho não precisa ter e-mail: o perfil funciona mesmo sem conta.</p><div class="row" style="margin-top:10px"><button>Salvar família</button></div></form>';
   S.kRow=kRow;
   h+='<h2>Dados</h2><div class="card"><p class="note" style="margin-top:0">Copie um backup de tudo, ou cole aqui um backup para importar (os itens com o mesmo código são substituídos).</p><div class="row"><button type="button" class="ghost" data-export>Copiar backup</button></div><form id="fImp" style="margin-top:10px"><textarea id="imJ" placeholder="Cole o backup aqui"></textarea><div class="row" style="margin-top:8px"><button>Importar</button></div></form></div>';
   h+='<div class="card row"><div class="grow">Conectado como <b>'+esc(S.email)+'</b></div><button class="ghost" data-logout>Sair</button></div>';
@@ -438,9 +477,14 @@ V.addEventListener('click',e=>{
     (navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>note('Backup copiado. Cole num lugar seguro, como uma nota ou e-mail.'),()=>{document.getElementById('imJ').value=j;note('Não deu para copiar sozinho: o backup está na caixa abaixo.')});return}
   if(t.dataset.day){const d=parse(S.day);d.setDate(d.getDate()+ +t.dataset.day);S.day=key(d);render()}
   else if(t.dataset.mon){const[y,m]=S.month.split('-').map(Number);const d=new Date(y,m-1+ +t.dataset.mon,1);S.month=key(d).slice(0,7);render()}
-  else if(t.dataset.chk&&!kid()){const id=t.dataset.chk,k=S.day,a=S.acts[id];const cur={...(S.checks[k]||{})};
-    if(typeof cur[id]==='number')delete cur[id];else cur[id]=num(a&&a.points);
-    S.checks[k]=cur;render();write('checks/'+k,()=>S.db.doc('checks/'+k).set(cur))}
+  else if(t.dataset.chk){const id=t.dataset.chk,k=S.day,done=typeof(S.checks[k]||{})[id]==='number',st=(pend()[k]||{})[id];
+    if(kid()){if(!done)patch([['pending/'+k,{[id]:st==='p'?null:'p'}]])}
+    else if(done)patch([['checks/'+k,{[id]:null}]]);
+    else if(st)approve([{k,id}]);
+    else patch([['checks/'+k,{[id]:num((S.acts[id]||{}).points)}]])}
+  else if('ok'in t.dataset&&!kid())approve([{k:t.dataset.k,id:t.dataset.id}]);
+  else if('no'in t.dataset&&!kid())patch([['pending/'+t.dataset.k,{[t.dataset.id]:'n'}]]);
+  else if('okall'in t.dataset&&!kid())approve(waitList());
   else if(t.dataset.edit){S.openAct=t.dataset.edit;render()}
   else if('cancel'in t.dataset){S.openAct=null;render()}
   else if(t.dataset.delact){const id=t.dataset.delact;S.openAct=null;write('activities/'+id,()=>S.db.doc('activities/'+id).update({active:false}))}
@@ -535,13 +579,15 @@ render();
   const auth=AU.getAuth(app);
   const wrapD=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
   // Caminhos curtos (activities/…, config/main) apontam para o filho aberto: families/{família}/children/{filho}/…
-  const full=p=>!S.base?p:p==='config/main'?S.base:/^(activities|subjects|exams|checks|penalties)\//.test(p)?S.base+'/'+p:p;
+  const full=p=>!S.base?p:p==='config/main'?S.base:/^(activities|subjects|exams|checks|penalties|pending)\//.test(p)?S.base+'/'+p:p;
   // Leitura dos dados do formato antigo (coleções na raiz), sem o desvio acima.
   const oldGet=p=>F.getDoc(F.doc(fs,p)).then(wrapD);
   const R=p=>F.doc(fs,full(p));
   S.db={
     doc:p=>{const r=R(p);return{set:d=>F.setDoc(r,d),update:d=>F.updateDoc(r,d),delete:()=>F.deleteDoc(r),get:()=>F.getDoc(r).then(wrapD),onSnapshot:(n,e)=>F.onSnapshot(r,s=>n(wrapD(s)),e)}},
     collection:c=>({get:()=>F.getDocs(F.collection(fs,c)).then(s=>({docs:s.docs.map(wrapD)})),onSnapshot:(n,e)=>F.onSnapshot(F.collection(fs,c),s=>n({docs:s.docs.map(wrapD),metadata:s.metadata}),e)}),
+    // Grava só os campos informados (null apaga o campo), tudo junto: ou salva tudo, ou nada.
+    patch:ops=>{const b=F.writeBatch(fs);for(const[p,o]of ops){const d={};for(const k in o)d[k]=o[k]===null?F.deleteField():o[k];b.set(R(p),d,{merge:true})}return b.commit()},
     importAll:async ops=>{for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(fs);ops.slice(i,i+400).forEach(([p,d])=>b.set(R(p),d));await b.commit()}}
   };
   S.login=async()=>{S.authErr='';const pr=new AU.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
@@ -559,15 +605,19 @@ render();
   S.checkVerified=async()=>{const u=auth.currentUser;if(!u)return;await u.reload();if(u.emailVerified){await u.getIdToken(true);gate(u)}else{S.authErr='Ainda não aparece como confirmado. Toque no link do e-mail e tente de novo.';render()}};
   const db=S.db;const id36=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const COLS=['activities','subjects','exams','checks','penalties'];
-  let unsubMem=null,unsubFam=null,unsubKids=null,childSubs=[];
+  let unsubMem=null,unsubFam=null,unsubKids=null,childSubs=[],pendSubs={};
   const errMsg=e=>{if(e&&e.code==='permission-denied')note('Sem permissão para ver estes dados.');else note('Problema ao ler os dados ('+(e&&e.code)+').')};
 
+  // Marcações esperando aprovação. Os pais acompanham as de todos os filhos (número ao lado do nome); o filho, só as dele.
+  const watchPend=cid=>{if(pendSubs[cid])return;
+    pendSubs[cid]=db.collection('families/'+S.fid+'/children/'+cid+'/pending').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.pendAll[cid]=o;render()},()=>{})};
   // Abre o perfil de um filho: cada filho tem os próprios dados.
   S.openChild=cid=>{
     if(!S.fid||!cid)return;
     childSubs.forEach(u=>u());childSubs=[];
     Object.assign(S,{cid,base:'families/'+S.fid+'/children/'+cid,cfg:{},acts:{},subs:{},exams:{},checks:{},pens:{},loaded:false,openAct:null,openPen:null,preview:false});
     try{localStorage.setItem('mesada.filho.'+S.fid,cid)}catch(e){}
+    watchPend(cid);
     const base=S.base;const timer=setTimeout(()=>{if(!S.loaded&&S.base===base)note('Os dados ainda não carregaram. Verifique a internet.')},10000);
     const ready=()=>{if(S.base!==base)return false;S.loaded=true;clearTimeout(timer);return true};
     childSubs.push(db.doc(base).onSnapshot(s=>{if(!ready())return;S.cfg=s.exists?s.data():{};render()},e=>{ready();errMsg(e);render()}));
@@ -575,8 +625,8 @@ render();
       childSubs.push(db.collection(base+'/'+c).onSnapshot(s=>{if(!ready())return;const o={};s.docs.forEach(d=>o[d.id]=d.data());S[t]=o;render()},e=>{ready();errMsg(e);render()}));
     render();
   };
-  const closeFamily=()=>{childSubs.forEach(u=>u());childSubs=[];if(unsubFam)unsubFam();if(unsubKids)unsubKids();unsubFam=unsubKids=null;
-    Object.assign(S,{fid:null,fam:null,cid:null,base:'',kids:{},kidsLoaded:false,loaded:false,canWrite:false})};
+  const closeFamily=()=>{childSubs.forEach(u=>u());childSubs=[];Object.values(pendSubs).forEach(u=>u());pendSubs={};if(unsubFam)unsubFam();if(unsubKids)unsubKids();unsubFam=unsubKids=null;
+    Object.assign(S,{fid:null,fam:null,cid:null,base:'',kids:{},pendAll:{},kidsLoaded:false,loaded:false,canWrite:false})};
   const openFamily=fid=>{
     if(S.fid===fid)return;closeFamily();S.fid=fid;
     unsubFam=db.doc('families/'+fid).onSnapshot(s=>{
@@ -588,7 +638,7 @@ render();
       if(d.legacy==='copying'&&S.canWrite&&d.ownerEmail===S.email)copyLegacy(d);
       if(S.canWrite){
         if(!unsubKids)unsubKids=db.collection('families/'+fid+'/children').onSnapshot(c=>{
-          const o={};c.docs.forEach(x=>o[x.id]=x.data());S.kids=o;S.kidsLoaded=true;
+          const o={};c.docs.forEach(x=>o[x.id]=x.data());S.kids=o;S.kidsLoaded=true;Object.keys(o).forEach(watchPend);
           if(!S.cid||!o[S.cid]){let saved=null;try{saved=localStorage.getItem('mesada.filho.'+fid)}catch(e){}
             const pick=o[saved]?saved:(kidList()[0]||{}).id;if(pick){S.openChild(pick);return}}
           render()},errMsg);

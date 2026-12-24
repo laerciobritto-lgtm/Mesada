@@ -7,7 +7,7 @@ service cloud.firestore {
 
     // ===== Formato novo: cada família tem os próprios dados, e cada filho o próprio perfil =====
     // families/{f}: name, owner (uid), ownerEmail, parents [e-mails], kids [e-mails], kidOf {e-mail: id do filho}
-    // families/{f}/children/{c}: perfil e regras do filho; e dentro dele activities, subjects, exams, checks, penalties
+    // families/{f}/children/{c}: perfil e regras do filho; e dentro dele activities, subjects, exams, checks, penalties, pending
     // members/{e-mail}: {family, role, child}: diz em qual família cada e-mail entra
     function fam(f) { return get(/databases/$(database)/documents/families/$(f)).data; }
     function pai(f) { return email() != '' && email() in fam(f).parents; }
@@ -27,6 +27,12 @@ service cloud.firestore {
         allow read: if pai(f) || filho(f, c);
         allow create, update: if pai(f);
         allow delete: if false;
+        // Marcações do filho esperando aprovação: o filho só grava aqui, uma folha por dia,
+        // e só com 'p' (esperando) ou 'n' (não aprovada). Pontos e dinheiro ficam em checks, que só os pais gravam.
+        match /pending/{dia} {
+          allow create, update: if filho(f, c) && dia.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.values().hasOnly(['p', 'n']) && request.resource.data.size() <= 100;
+        }
         match /{colecao}/{id} {
           allow read: if pai(f) || filho(f, c);
           allow write: if pai(f);
