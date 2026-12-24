@@ -9,7 +9,7 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#fff8e1",
+  "background_color": "#141a3a",
   "theme_color": "#ffc93c",
   "categories": ["education", "lifestyle", "kids"],
   "icons": [

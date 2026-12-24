@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mesada</title>
 <meta name="theme-color" content="#ffc93c">
+<meta name="color-scheme" content="dark">
 <meta name="description" content="Atividades, provas e mesada das crianças">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,10 +24,9 @@
    PICTURE: o pote com moedas, nível = pontos ganhos / pontos possíveis
    COLOUR and TYPE: amarelo-sol dominante, azul-céu de apoio, coral de destaque; Baloo 2 + Nunito
    LAYOUT: faixa amarela com pote e valor, abas grandes, cartões de toque largos */
-:root{color-scheme:light dark;
---bg:light-dark(#fff8e1,#141a3a);--card:light-dark(#ffffff,#1f2752);--ink:light-dark(#1d1a3a,#f4f1ff);--mute:light-dark(#5d5a78,#b9b6d8);
---sun:#ffc93c;--sky:#2ec4f1;--coral:#ff5d73;--leaf:#2bb673;--line:light-dark(#efe3bf,#2f3870);--band:light-dark(#ffc93c,#2a2f6b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;
+--bg:#141a3a;--card:#1f2752;--ink:#f4f1ff;--mute:#b9b6d8;
+--sun:#ffc93c;--sky:#2ec4f1;--coral:#ff5d73;--leaf:#2bb673;--line:#2f3870;--band:#2a2f6b}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
@@ -36,7 +36,7 @@ header{background:var(--band);padding:calc(22px + env(safe-area-inset-top)) 0 26
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:16px;align-items:center}
 .hero svg{width:100%;height:auto;display:block}
 .amt{font-family:"Baloo 2";font-weight:800;font-size:clamp(40px,10vw,64px);line-height:1;margin:10px 0 4px;white-space:nowrap}
-.sub{color:light-dark(#4a3a00,#cfd2ff);font-weight:600}
+.sub{color:#cfd2ff;font-weight:600}
 .brand{display:flex;align-items:center;gap:12px}.brand img{flex:none;width:56px;height:56px;border-radius:16px;border:3px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.18)}
 .tag{display:inline-block;background:var(--sun);color:#1d1a3a;border-radius:8px;padding:0 8px;font-size:13px;font-weight:800}
 .pill{display:inline-block;background:var(--card);border-radius:99px;padding:4px 12px;font-weight:800;margin:6px 6px 0 0;font-size:14px}
@@ -50,9 +50,9 @@ textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border
 .card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 3px 0 var(--line)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
 .act{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;border:3px solid var(--line);margin-bottom:10px;background:var(--card);width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:64px}
-.act.done{border-color:var(--leaf);background:light-dark(#e6f8ee,#173d36)}
+.act.done{border-color:var(--leaf);background:#173d36}
 .act:disabled{cursor:default}
-.act.wait{border-color:var(--sun);border-style:dashed;background:light-dark(#fff6d6,#38335a)}.act.no{border-color:var(--coral)}
+.act.wait{border-color:var(--sun);border-style:dashed;background:#38335a}.act.no{border-color:var(--coral)}
 .act .st{display:block;font-size:14px;font-weight:700;color:var(--mute)}
 .wait .tick{background:var(--sun);border-color:var(--sun);color:#1d1a3a}
 .cnt{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--coral);color:#fff;font-size:14px;line-height:22px;text-align:center}
@@ -92,9 +92,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .mode{display:flex;gap:10px;align-items:flex-start;border:3px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;font-size:16px}
 .mode>input{flex:none;width:auto;min-height:0;margin-top:5px;accent-color:var(--coral)}.mode .note{display:block;font-weight:600}
-.mode:has(input:checked){border-color:var(--coral);background:light-dark(#fff3c4,#2a2f6b)}
+.mode:has(input:checked){border-color:var(--coral);background:#2a2f6b}
 #fCfg:not(.cap) .capOnly,#fCfg.cap .ptsOnly{display:none}
-.kids button{background:light-dark(#fff3c4,#1f2752);color:var(--ink);border:3px solid transparent;padding:4px 14px;min-height:40px;border-radius:99px}
+.kids button{background:#1f2752;color:var(--ink);border:3px solid transparent;padding:4px 14px;min-height:40px;border-radius:99px}
 .kids button.on{background:var(--card);border-color:var(--coral)}
 @media(max-width:600px){.apr .it .grow{flex-basis:100%}.apr .it button{max-width:none}.hero{grid-template-columns:minmax(0,1fr) 110px}table{font-size:14px}}
 @media(prefers-reduced-motion:no-preference){#fill{transition:y .8s ease,height .8s ease}.act{transition:background .2s}}
@@ -255,7 +255,7 @@ function header(){
   document.title='Mesada';
   document.getElementById('amt').textContent=brl.format(mc.total);
   document.getElementById('amtsub').textContent='ganhos '+(c.name?'de '+c.name+' ':'')+'em '+MN[new Date().getMonth()]+' até agora';
-  document.getElementById('pills').innerHTML=(mc.cap?'<span class="pill">de até '+brl.format(mc.cap.cap)+'</span>':'')+'<span class="pill">'+(mc.pts-mc.penPts)+' pontos</span>'+(mc.penPts?'<span class="pill" style="color:#c81d3a">−'+mc.penPts+' de desconto</span>':'')+'<span class="pill">'+brl.format(mc.exMoney)+' das provas</span>';
+  document.getElementById('pills').innerHTML=(mc.cap?'<span class="pill">de até '+brl.format(mc.cap.cap)+'</span>':'')+'<span class="pill">'+(mc.pts-mc.penPts)+' pontos</span>'+(mc.penPts?'<span class="pill" style="color:var(--coral)">−'+mc.penPts+' de desconto</span>':'')+'<span class="pill">'+brl.format(mc.exMoney)+' das provas</span>';
   const r=mc.possible?Math.max(0,Math.min(1,(mc.pts-mc.penPts)/mc.possible)):0;const h=176*r;
   const f=document.getElementById('fill');f.setAttribute('y',220-h);f.setAttribute('height',h);
   let coins='';const n=Math.round(r*9);
