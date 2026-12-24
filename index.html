@@ -85,10 +85,13 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
 .note{color:var(--mute);font-size:14px}.empty{text-align:center;color:var(--mute);padding:24px}
 .msg{background:var(--coral);color:#fff;padding:10px 14px;border-radius:14px;font-weight:700;margin-bottom:12px}
 .hide{display:none!important}
+.legal{font-size:14px;text-align:center;margin:18px 0 0}.legal a,.lk{color:inherit;font-weight:800}
+.del{border:3px solid var(--coral)}.del ul{margin:6px 0 14px;padding-left:20px}.del li{margin:4px 0}.del h3{margin:14px 0 4px}.del .mode{margin-top:8px}.del .mode>input{width:18px;height:18px}
+.del input[type=password],.del input[name=w]{max-width:340px}
 .kids{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.kids:empty{display:none}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .mode{display:flex;gap:10px;align-items:flex-start;border:3px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;font-size:16px}
-.mode input{width:auto;min-height:0;margin-top:5px;accent-color:var(--coral)}.mode .note{display:block;font-weight:600}
+.mode>input{flex:none;width:auto;min-height:0;margin-top:5px;accent-color:var(--coral)}.mode .note{display:block;font-weight:600}
 .mode:has(input:checked){border-color:var(--coral);background:light-dark(#fff3c4,#2a2f6b)}
 #fCfg:not(.cap) .capOnly,#fCfg.cap .ptsOnly{display:none}
 .kids button{background:light-dark(#fff3c4,#1f2752);color:var(--ink);border:3px solid transparent;padding:4px 14px;min-height:40px;border-radius:99px}
@@ -403,8 +406,39 @@ function capLive(f){
   const nm=f.cfN.value.trim()||'a criança';
   document.getElementById('capMax').textContent=capV>0?'Fazendo todas as atividades e tirando a nota máxima nas provas, '+nm+' recebe '+brl.format(capV)+' no mês: '+brl.format(actB)+' das atividades e '+brl.format(exB)+' das provas.':'Escreva o valor máximo do mês.';
 }
+// Conta: quem está conectado, política de privacidade e exclusão da conta. Aparece para os pais (em Ajustes) e para o filho com conta própria.
+const LEGAL='<p class="legal"><a href="privacidade.html">Política de privacidade</a></p>';
+function contaCard(){
+  return '<h2 style="margin-top:20px">Conta</h2><div class="card"><div class="row"><div class="grow">Conectado como <b>'+esc(S.email)+'</b></div><button class="ghost" data-logout>Sair</button></div>'
+   +'<div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><a class="lk grow" href="privacidade.html">Política de privacidade</a><button class="ghost" data-godel>Excluir minha conta</button></div></div>';
+}
+/* Excluir a conta. Cada pessoa apaga só o que é dela:
+   dono: passa a família para outro pai ou mãe, ou apaga a família inteira; outro pai/mãe e filho: saem da família e os dados ficam. */
+const delCase=()=>S.auth!=='in'?'solo':!S.canWrite?'kid':(S.fam||{}).ownerEmail===S.email?'owner':'parent';
+const delKey=()=>[delCase(),S.email,((S.fam||{}).parents||[]).join(),kidList().map(k=>k.childName).join(),S.delErr||''].join('|');
+function vExcluir(){
+  const c=delCase(),fam=S.fam||{},others=(fam.parents||[]).filter(x=>x!==S.email),kids=fam.kids||[];
+  const names=kidList().map(k=>String(k.childName||'').trim()||'Sem nome');const e2=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0]||'';const li=a=>'<ul>'+a.filter(Boolean).map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  const all=['a família e os e-mails cadastrados nela',names.length?(names.length>1?'os perfis de ':'o perfil de ')+esc(e2(names))+', com atividades, marcações, provas, notas, descontos e regras':'','a sua conta de entrada ('+esc(S.email)+')'];
+  const lost=others.concat(kids);
+  const allTxt=li(all)+(lost.length?'<p><b>'+esc(e2(lost))+'</b> '+(lost.length>1?'perdem o acesso a esses dados. As contas de entrada dessas pessoas continuam existindo, e cada uma pode excluir a sua.':'perde o acesso a esses dados. A conta de entrada dessa pessoa continua existindo, e ela pode excluir a dela.')+'</p>':'');
+  let h='<div class="card del"><h2>Excluir minha conta</h2>'+(S.delErr?'<div class="msg" role="alert">'+esc(S.delErr)+'</div>':'')+'<form id="fDel" data-case="'+c+'">';
+  if(c==='solo')h+='<p>Vamos apagar a sua conta de entrada (<b>'+esc(S.email)+'</b>). Ela não está em nenhuma família, então não há outros dados para apagar.</p>';
+  if(c==='kid')h+='<h3>O que será apagado</h3>'+li(['a sua conta de entrada ('+esc(S.email)+')','o seu e-mail na lista da família'])+'<h3>O que continua</h3>'+li(['o seu perfil, com atividades, provas e mesada, que é cuidado pelos seus pais. Se quiser apagar também o perfil, fale com eles.']);
+  if(c==='parent')h+='<h3>O que será apagado</h3>'+li(['a sua conta de entrada ('+esc(S.email)+')','o seu e-mail na lista da família'])+'<h3>O que continua</h3>'+li(['a família e os perfis'+(names.length?' de '+esc(e2(names)):' dos filhos')+', que ficam com <b>'+esc(e2(others))+'</b>']);
+  if(c==='owner'&&!others.length)h+='<h3>O que será apagado, para sempre</h3>'+allTxt;
+  if(c==='owner'&&others.length)h+='<p>Você criou esta família. O que fazer com ela?</p>'
+    +'<label class="mode"><input type="radio" name="m" value="pass" checked><span><b>Passar a família para outra pessoa</b><span class="note">Os perfis'+(names.length?' de '+esc(e2(names)):'')+' continuam. Só a sua conta e o seu e-mail são apagados. Escolha alguém que já usa o app.</span><select name="to" aria-label="Quem fica com a família" style="margin-top:8px">'+others.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></span></label>'
+    +'<label class="mode"><input type="radio" name="m" value="all"><span><b>Apagar a família inteira, para todos</b><span class="note">Não dá para desfazer.</span></span></label><div id="dAll" class="hide"><h3>O que será apagado, para sempre</h3>'+allTxt+'</div>';
+  if(c==='owner'||c==='parent')h+='<p class="note">Quer guardar uma cópia? Volte e use <b>Copiar backup</b>, em Ajustes › Dados, com cada filho aberto.</p>';
+  const pw=(S.provs||[]).includes('password');
+  h+='<h3>Para confirmar</h3>'+(pw?'<label for="dP">Sua senha</label><input id="dP" name="p" type="password" autocomplete="current-password" required>':'<p class="note" style="margin:0 0 8px">Ao tocar no botão, o Google vai pedir para você confirmar a sua conta.</p>')
+   +'<label for="dW" style="margin-top:10px">Escreva EXCLUIR</label><input id="dW" name="w" autocomplete="off" autocapitalize="characters" required>'
+   +'<div class="row" style="margin-top:14px"><button class="warn">Excluir minha conta</button><button type="button" class="ghost" data-nodel>Voltar sem excluir</button></div></form></div>';
+  return h+LEGAL;
+}
 function vAjustes(){
-  if(kid())return '<p class="empty">Só os pais mexem aqui.</p>'+(S.preview?'<p style="text-align:center"><button data-prev>Sair do modo filho</button></p>':'')+'<p style="text-align:center"><button class="ghost" data-logout>Sair da conta</button></p>';
+  if(kid())return S.preview?'<p class="empty">Só os pais mexem aqui.</p><p style="text-align:center"><button data-prev>Sair do modo filho</button></p><p style="text-align:center"><button class="ghost" data-logout>Sair da conta</button></p>':contaCard();
   const c=cfg();
   let h='';
   if(S.cid){
@@ -416,7 +450,7 @@ function vAjustes(){
     const days=Array.isArray(a.days)?a.days:[0,1,2,3,4,5,6];
     h+='<div class="card row"><span class="badge" style="background:'+col(a.color)+'">'+esc(String(a.name||'?').charAt(0).toUpperCase())+'</span><div class="grow"><b>'+esc(a.name)+'</b><div class="note">'+num(a.points)+' pts · '+(days.length===7?'todo dia':days.map(i=>DN[i]).join(', '))+(capSh?' · '+pct(100*(capSh.share[a.id]||0))+' do valor das atividades':'')+'</div></div><button class="ghost" data-edit="'+esc(a.id)+'">Editar</button></div>'}
   h+=S.openAct==='new'?actForm({}):'<p><button data-edit="new">+ Nova atividade</button></p>';
-  h+='<h2 style="margin-top:20px">Regras e dinheiro'+(c.name?' de '+esc(c.name):'')+'</h2><form id="fCfg" class="card'+(S.cfg.payMode==='cap'?' cap':'')+'"><div class="grid2"><div><label for="cfN">Nome da criança</label><input id="cfN" value="'+esc(c.name)+'" placeholder="Ex.: Henrique"></div></div>';
+  h+='<h2 style="margin-top:20px">Regras e dinheiro'+(c.name?' de '+esc(c.name):'')+'</h2><form id="fCfg" class="card'+(S.cfg.payMode==='cap'?' cap':'')+'"><div class="grid2"><div><label for="cfN">Nome da criança</label><input id="cfN" value="'+esc(c.name)+'" placeholder="Ex.: Ana"></div></div>';
   h+=capBlock(c);
   h+='<h3 style="margin:16px 0 6px">Tipos de prova e escalas</h3><p class="note">Cada prova vale o valor da primeira faixa em que a nota se encaixa (nota igual ou maior que a mínima). Cada tipo de prova tem a sua escala.</p><p class="note capOnly">Na mesada por valor máximo, a escala vale como proporção: a nota que leva o maior valor da escala ganha a parte inteira daquela prova, e as outras notas ganham a mesma proporção. Ex.: se 9 vale R$ 20 e 8 vale R$ 15, a nota 8 leva 75% da parte da prova.</p><div id="tps">'+types().map(typeBlock).join('')+'</div>';
   h+='<p><button type="button" class="ghost" data-addtype>+ Novo tipo de prova</button></p>';
@@ -432,28 +466,30 @@ function vAjustes(){
   h+='<h2 style="margin-top:20px" id="familia">Família</h2><form id="fFam" class="card"><label for="fmN">Nome da família</label><input id="fmN" value="'+esc(fam.name||'')+'" placeholder="Ex.: Família Silva"><p class="note">Quem estiver aqui entra direto, com conta Google ou com qualquer e-mail e senha (o mesmo e-mail daqui).</p><label for="fmP">Pais (marcam e editam tudo), um e-mail por linha</label><textarea id="fmP">'+esc((fam.parents||[S.email]).join('\n'))+'</textarea><label style="margin-top:10px">Filhos com conta própria (veem o próprio perfil e marcam o que fizeram, para os pais aprovarem)</label><table id="fmK">'+(fam.kids||[]).map(em=>kRow(em,kidOf[em])).join('')+'</table><button type="button" class="ghost" data-addkid style="margin-top:8px"'+(kl.length?'':' disabled')+'>+ E-mail de filho</button><p class="note">O filho não precisa ter e-mail: o perfil funciona mesmo sem conta.</p><div class="row" style="margin-top:10px"><button>Salvar família</button></div></form>';
   S.kRow=kRow;
   h+='<h2>Dados</h2><div class="card"><p class="note" style="margin-top:0">Copie um backup de tudo, ou cole aqui um backup para importar (os itens com o mesmo código são substituídos).</p><div class="row"><button type="button" class="ghost" data-export>Copiar backup</button></div><form id="fImp" style="margin-top:10px"><textarea id="imJ" placeholder="Cole o backup aqui"></textarea><div class="row" style="margin-top:8px"><button>Importar</button></div></form></div>';
-  h+='<div class="card row"><div class="grow">Conectado como <b>'+esc(S.email)+'</b></div><button class="ghost" data-logout>Sair</button></div>';
-  return h;
+  return h+contaCard();
 }
 
 const GLOGO='<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 function authView(){
   if(S.auth==='migrating')return '<div class="card" style="text-align:center"><h2>Preparando a nova versão</h2><p>Estamos passando os dados para o novo formato, com um perfil para cada filho. Leva alguns segundos e nada é apagado.</p></div>';
-  if(S.auth==='nofam')return '<div class="card"><h2>Bem-vindo!</h2><p>A conta <b>'+esc(S.email)+'</b> ainda não está em nenhuma família.</p><p class="note">Se outra pessoa já usa o app com a sua família, peça para ela colocar este e-mail em Ajustes › Família. Esta tela abre sozinha quando ela salvar.</p><h3 style="margin:18px 0 8px">Ou comece uma família nova</h3><form id="fNew" class="grid2"><div><label for="nfN">Nome da família</label><input id="nfN" placeholder="Ex.: Família Silva"></div><div><label for="nfK">Nome do primeiro filho</label><input id="nfK" required placeholder="Ex.: Ana"></div><div style="align-self:end"><button>Criar família</button></div></form>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'<p style="margin-top:16px"><button class="ghost" data-logout>Entrar com outra conta</button></p></div>';
+  if(S.auth==='nofam')return '<div class="card"><h2>Bem-vindo!</h2><p>A conta <b>'+esc(S.email)+'</b> ainda não está em nenhuma família.</p><p class="note">Se outra pessoa já usa o app com a sua família, peça para ela colocar este e-mail em Ajustes › Família. Esta tela abre sozinha quando ela salvar.</p><h3 style="margin:18px 0 8px">Ou comece uma família nova</h3><form id="fNew" class="grid2"><div><label for="nfN">Nome da família</label><input id="nfN" placeholder="Ex.: Família Silva"></div><div><label for="nfK">Nome do primeiro filho</label><input id="nfK" required placeholder="Ex.: Ana"></div><div style="align-self:end"><button>Criar família</button></div></form>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'<p class="note" style="margin-top:12px">Os dados do seu filho ficam só com a sua família. Veja a <a class="lk" href="privacidade.html">Política de privacidade</a>.</p><div class="row" style="margin-top:16px"><button class="ghost" data-logout>Entrar com outra conta</button><button class="ghost" data-godel>Excluir minha conta</button></div></div>';
   if(S.auth==='setup')return '<div class="card"><h2>Falta configurar</h2><p>'+esc(S.setupMsg)+'</p><p class="note">Veja o passo a passo no arquivo LEIA-ME.</p></div>';
   if(S.auth==='loading')return '<p class="empty">Carregando…</p>';
-  if(S.auth==='denied')return '<div class="card" style="text-align:center"><h2>Sem acesso</h2><p>A conta <b>'+esc(S.email)+'</b> não tem acesso a estes dados. Peça para o pai ou a mãe conferir este e-mail em Ajustes › Família.</p><button class="ghost" data-logout>Entrar com outra conta</button></div>';
+  if(S.auth==='denied')return '<div class="card" style="text-align:center"><h2>Sem acesso</h2><p>A conta <b>'+esc(S.email)+'</b> não tem acesso a estes dados. Peça para o pai ou a mãe conferir este e-mail em Ajustes › Família.</p><div class="row" style="justify-content:center"><button class="ghost" data-logout>Entrar com outra conta</button>'+(S.outOf?'<button class="ghost" data-godel>Excluir minha conta</button>':'')+'</div></div>';
   if(S.auth==='verify')return '<div class="card" style="text-align:center"><h2>Confirme seu e-mail</h2><p>Enviamos um link de confirmação para <b>'+esc(S.email)+'</b>. Abra o e-mail (veja também o spam), toque no link e volte aqui.</p><div class="row" style="justify-content:center"><button data-verified>Já confirmei</button><button class="ghost" data-resend>Reenviar e-mail</button><button class="ghost" data-logout>Sair</button></div>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'</div>';
-  return '<div class="card" style="text-align:center;padding:28px 16px"><h2>Bem-vindo!</h2><p>Entre para ver as atividades e a mesada.</p><button class="gbtn" data-login>'+GLOGO+'Entrar com Google</button><p class="note" style="margin:18px 0 8px">ou use qualquer e-mail</p><form id="fLog" style="max-width:340px;margin:0 auto;text-align:left"><label for="lgE">E-mail</label><input id="lgE" type="email" autocomplete="email" required><label for="lgS" style="margin-top:8px">Senha</label><input id="lgS" type="password" autocomplete="current-password" minlength="6" required><div class="row" style="margin-top:12px"><button>Entrar</button><button type="button" class="ghost" data-signup>Criar conta</button></div><button type="button" class="ghost" data-forgot style="margin-top:8px;border:0;padding-left:0">Esqueci a senha</button></form>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'</div>';
+  return (S.gone?'<div class="card" role="status" style="text-align:center"><h2>Conta excluída</h2><p style="margin:0">'+esc(S.gone)+'</p></div>':'')
+   +'<div class="card" style="text-align:center;padding:28px 16px"><h2>'+(location.hash==='#excluir'?'Excluir minha conta':'Bem-vindo!')+'</h2><p>'+(location.hash==='#excluir'?'Entre com a conta que você quer excluir. Nada é apagado antes de você confirmar.':'Entre para ver as atividades e a mesada.')+'</p><button class="gbtn" data-login>'+GLOGO+'Entrar com Google</button><p class="note" style="margin:18px 0 8px">ou use qualquer e-mail</p><form id="fLog" style="max-width:340px;margin:0 auto;text-align:left"><label for="lgE">E-mail</label><input id="lgE" type="email" autocomplete="email" required><label for="lgS" style="margin-top:8px">Senha</label><input id="lgS" type="password" autocomplete="current-password" minlength="6" required><div class="row" style="margin-top:12px"><button>Entrar</button><button type="button" class="ghost" data-signup>Criar conta</button></div><button type="button" class="ghost" data-forgot style="margin-top:8px;border:0;padding-left:0">Esqueci a senha</button></form>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+LEGAL+'</div>';
 }
 function render(){
   header();
-  const v=(location.hash||'#hoje').slice(1);const view=['hoje','mes','escola','ajustes'].includes(v)?v:'hoje';
-  document.querySelectorAll('#tabs a').forEach(a=>{a.classList.toggle('on',a.getAttribute('href')==='#'+view);a.classList.toggle('hide',a.hasAttribute('data-p')&&kid()&&!S.preview)});
+  const v=(location.hash||'#hoje').slice(1);const view=v==='excluir'?'ajustes':['hoje','mes','escola','ajustes'].includes(v)?v:'hoje';
+  document.querySelectorAll('#tabs a').forEach(a=>{a.classList.toggle('on',a.getAttribute('href')==='#'+view);if(a.hasAttribute('data-p')){a.classList.toggle('hide',S.auth!=='in');a.textContent=S.auth==='in'&&kid()&&!S.preview?'Conta':'Ajustes'}});
   const el=document.getElementById('view');
+  if(S.auth==='deleting'){el.innerHTML='<div class="card" style="text-align:center" role="status"><h2>Excluindo…</h2><p>Deixe o app aberto e com internet até terminar.</p></div>';return}
+  if(v==='excluir'&&(S.auth==='in'||S.auth==='nofam'||S.auth==='denied'&&S.outOf)&&!S.preview&&!(S.fam&&S.fam.legacy==='copying')&&(S.auth!=='in'||!S.canWrite||S.kidsLoaded)){if(!el.querySelector('#fDel')||S.delKey!==delKey()){el.innerHTML=vExcluir();S.delKey=delKey()}return}
   if(S.auth!=='in'){el.innerHTML=authView();return}
   if(S.fam&&S.fam.legacy==='copying'){el.innerHTML='<div class="card" style="text-align:center"><h2>Preparando a nova versão</h2><p>Estamos passando os dados para o novo formato, com um perfil para cada filho. Leva alguns segundos e nada é apagado.</p></div>';return}
-  if(!S.cid){el.innerHTML=kid()?'<p class="empty">Seu perfil ainda não foi ligado a esta conta. Peça para o pai ou a mãe escolher o seu nome em Ajustes › Família.</p><p style="text-align:center"><button class="ghost" data-logout>Sair da conta</button></p>':(S.kidsLoaded?(view==='ajustes'?vAjustes():'<p class="empty">Nenhum filho cadastrado ainda. <a href="#ajustes">Adicione em Ajustes › Filhos</a>.</p>'):'<p class="empty">Carregando…</p>');return}
+  if(!S.cid){el.innerHTML=kid()?'<p class="empty">Seu perfil ainda não foi ligado a esta conta. Peça para o pai ou a mãe escolher o seu nome em Ajustes › Família.</p>'+contaCard():(S.kidsLoaded?(view==='ajustes'?vAjustes():'<p class="empty">Nenhum filho cadastrado ainda. <a href="#ajustes">Adicione em Ajustes › Filhos</a>.</p>'):'<p class="empty">Carregando…</p>');return}
   if(!S.loaded){el.innerHTML='<p class="empty">Carregando…</p>';return}
   el.innerHTML=({hoje:vHoje,mes:vMes,escola:vEscola,ajustes:vAjustes})[view]();
   if(view==='ajustes')capLive(document.getElementById('fCfg'));
@@ -473,6 +509,8 @@ V.addEventListener('click',e=>{
   if(t.dataset.kid){S.openChild&&S.openChild(t.dataset.kid);return}
   if('addkid'in t.dataset){(document.querySelector('#fmK tbody')||document.getElementById('fmK')).insertAdjacentHTML('beforeend',S.kRow('',S.cid));return}
   if('logout'in t.dataset){S.logout&&S.logout();return}
+  if('godel'in t.dataset){S.delErr='';S.delKey=null;location.hash='#excluir';scrollTo(0,0);return}
+  if('nodel'in t.dataset){S.delErr='';location.hash=S.auth==='in'?'#ajustes':'#hoje';return}
   if('export'in t.dataset){const j=JSON.stringify({config:{main:S.cfg},activities:S.acts,subjects:S.subs,exams:S.exams,checks:S.checks,penalties:S.pens});
     (navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>note('Backup copiado. Cole num lugar seguro, como uma nota ou e-mail.'),()=>{document.getElementById('imJ').value=j;note('Não deu para copiar sozinho: o backup está na caixa abaixo.')});return}
   if(t.dataset.day){const d=parse(S.day);d.setDate(d.getDate()+ +t.dataset.day);S.day=key(d);render()}
@@ -526,6 +564,9 @@ V.addEventListener('submit',e=>{
     const old=f.dataset.id;const id=old||'p'+Date.now().toString(36);
     const data=old?{...S.pens[old],points:p,reason:f.r.value,note:f.n.value.trim()}:{date:S.day,points:p,reason:f.r.value,note:f.n.value.trim(),at:Date.now()};S.openPen=null;
     S.pens[id]=data;render();write('penalties/'+id,()=>S.db.doc('penalties/'+id).set(data));
+  }else if(f.id==='fDel'){
+    if(f.w.value.trim().toUpperCase()!=='EXCLUIR'){note('Escreva EXCLUIR para confirmar.');f.w.focus();return}
+    S.deleteAccount&&S.deleteAccount({mode:f.dataset.case==='owner'?(f.m?f.m.value:'all'):'leave',to:f.to?f.to.value:'',pw:f.p?f.p.value:''});
   }else if(f.id==='fLog'){S.emailAuth&&S.emailAuth('login',f.lgE.value.trim(),f.lgS.value);
   }else if(f.id==='fFam'){
     const L=v=>[...new Set(v.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(x)))];
@@ -556,6 +597,7 @@ V.addEventListener('submit',e=>{
 });
 V.addEventListener('input',e=>{const f=e.target.form;if(f&&f.id==='fCfg'&&e.target.closest('.capOnly,#cfN'))capLive(f)});
 V.addEventListener('change',e=>{const t=e.target;
+  if(t.name==='m'&&t.form&&t.form.id==='fDel'){document.getElementById('dAll').classList.toggle('hide',t.value!=='all');t.form.to.disabled=t.value==='all';return}
   if(t.name==='pm'&&t.form&&t.form.id==='fCfg'){t.form.classList.toggle('cap',t.value==='cap');capLive(t.form);return}
   if(t.id==='cfAuto'){capLive(t.form);return}
   if(t.name==='r'&&t.closest('.fPen')){const o=t.selectedOptions[0];if(o)t.form.p.value=o.dataset.p;return}
@@ -563,7 +605,7 @@ V.addEventListener('change',e=>{const t=e.target;
   if(!t.dataset.grade)return;const id=t.dataset.grade;const v=t.value.trim();
   if(v&&(num(v,-1)<0||num(v,-1)>10)){note('A nota vai de 0 a 10.');return}
   const data={...S.exams[id],grade:v?num(v):null};S.exams[id]=data;render();write('exams/'+id,()=>S.db.doc('exams/'+id).set(data))});
-addEventListener('hashchange',render);
+addEventListener('hashchange',()=>{S.delKey=null;render()});
 
 render();
 (async()=>{
@@ -635,6 +677,8 @@ render();
       S.canWrite=P.includes(S.email);
       if(!S.canWrite&&!K.includes(S.email)){S.auth='nofam';render();return}
       S.auth='in';
+      // Recebeu a família de quem excluiu a conta: passa a ser o dono.
+      if(d.owner===''&&d.ownerEmail===S.email&&S.canWrite&&auth.currentUser)db.doc('families/'+fid).update({owner:auth.currentUser.uid}).catch(()=>{});
       if(d.legacy==='copying'&&S.canWrite&&d.ownerEmail===S.email)copyLegacy(d);
       if(S.canWrite){
         if(!unsubKids)unsubKids=db.collection('families/'+fid+'/children').onSnapshot(c=>{
@@ -644,7 +688,7 @@ render();
           render()},errMsg);
       }else{const c=(d.kidOf||{})[S.email];if(c&&c!==S.cid)S.openChild(c);else if(!c){S.cid=null}}
       render();
-    },e=>{S.auth='denied';render()});
+    },e=>{if(S.fid!==fid||S.deleting)return;S.outOf=e&&e.code==='permission-denied';S.auth='denied';render()});
   };
 
   // Primeira vez na versão nova: copia os dados antigos (do Henrique) para o perfil do 1º filho. Nada é apagado.
@@ -714,8 +758,82 @@ render();
     const bad=want.filter((w,i)=>res[i].status==='rejected').map(w=>w[0]);
     note(bad.length?'Família salva, mas '+bad.join(', ')+' já faz parte de outra família e não entrou nesta.':'Família salva!');
   };
+  /* Exclusão da conta. Primeiro confirma quem é (senha ou Google), depois apaga os dados e, por último, a conta de entrada.
+     Se cair no meio, a pessoa continua conectada e pode repetir: nada fica preso. */
+  const delCol=async path=>{const s=await F.getDocsFromServer(F.collection(fs,path));
+    for(let i=0;i<s.docs.length;i+=400){const b=F.writeBatch(fs);s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}};
+  // Cópia do formato antigo (só existe para quem usava o app antes de dez/2026).
+  const delLegacy=async()=>{const a=await F.getDocFromServer(F.doc(fs,'family/access')).catch(e=>{if(e.code==='permission-denied')return null;throw e});if(!a||!a.exists())return;
+    for(const c of['activities','subjects','exams','checks','penalties','config','requests'])await delCol(c);
+    await F.deleteDoc(F.doc(fs,'legacy/migrated'));await F.deleteDoc(F.doc(fs,'family/access'))};
+  const wipeFamily=async(fid,d)=>{
+    const me=S.email,D=p=>F.doc(fs,p);
+    // 1) Tira o acesso dos outros e trava a família, tudo junto.
+    const b=F.writeBatch(fs);b.update(D('families/'+fid),{parents:[me],kids:[],kidOf:{}});
+    for(const em of new Set([...(d.parents||[]),...(d.kids||[])]))if(em!==me){
+      const m=await F.getDocFromServer(D('members/'+em)).catch(e=>{if(e.code==='permission-denied')return null;throw e});
+      if(m&&m.exists()&&m.data().family===fid)b.delete(m.ref)}
+    await b.commit();
+    // 2) Dados de cada filho, depois os perfis.
+    const ks=await F.getDocsFromServer(F.collection(fs,'families/'+fid+'/children'));
+    for(const k of ks.docs){for(const c of[...COLS,'pending'])await delCol(k.ref.path+'/'+c);await F.deleteDoc(k.ref)}
+    if(d.legacy)await delLegacy();
+    // 3) A família e o meu vínculo com ela.
+    const z=F.writeBatch(fs);z.delete(D('families/'+fid));z.delete(D('members/'+me));await z.commit();
+  };
+  const leaveFamily=async(fid,d,to)=>{
+    const me=S.email,D=p=>F.doc(fs,p),not=a=>(a||[]).filter(x=>x!==me);
+    if(to){const m=await F.getDocFromServer(D('members/'+to)).catch(()=>null);
+      if(!m||!m.exists()||m.data().family!==fid||m.data().role!=='parent')throw {code:'app/to'};
+      if(d.legacy)await delLegacy()}
+    else if(d.legacy)await F.getDocFromServer(D('family/access')).then(a=>{if(!a.exists())return;const x=a.data(),u={};
+      for(const k of['parents','kids'])if((x[k]||[]).includes(me))u[k]=not(x[k]);return Object.keys(u).length?F.updateDoc(a.ref,u):0}).catch(()=>{});
+    const b=F.writeBatch(fs);
+    if((d.parents||[]).includes(me))b.update(D('families/'+fid),to?{owner:'',ownerEmail:to,parents:not(d.parents)}:{parents:not(d.parents)});
+    else{const ko={...(d.kidOf||{})};delete ko[me];b.update(D('families/'+fid),{kids:not(d.kids),kidOf:ko})}
+    b.delete(D('members/'+me));await b.commit();
+  };
+  S.deleteAccount=async({mode,to,pw})=>{
+    const u=auth.currentUser;if(!u||S.deleting)return;const bad=t=>{S.delErr=t;S.delKey=null;render();scrollTo(0,0)};S.delErr='';
+    if(!navigator.onLine){bad('Sem internet. Conecte e tente de novo: nada foi apagado.');return}
+    S.deleting=true;
+    try{
+      if((S.provs||[]).includes('password'))await AU.reauthenticateWithCredential(u,AU.EmailAuthProvider.credential(u.email,pw));
+      else await AU.reauthenticateWithPopup(u,new AU.GoogleAuthProvider());
+    }catch(e){
+      // Sem janela do Google neste aparelho: aceita quem acabou de entrar (menos de 4 minutos).
+      const pop=/popup-blocked|operation-not-supported|internal-error|web-storage/.test(e.code||'');const at=pop?await u.getIdTokenResult().then(r=>Date.now()-Date.parse(r.authTime),()=>1e9):1e9;
+      if(at>240000){S.deleting=false;bad(pop?'O Google não abriu a confirmação neste aparelho. Saia, entre de novo e exclua a conta logo em seguida. Nada foi apagado.':/wrong-password|invalid-credential/.test(e.code||'')?'Senha incorreta. Nada foi apagado.':e.code==='auth/user-mismatch'?'Você escolheu outra conta Google. Escolha '+S.email+'. Nada foi apagado.':/popup-closed|cancelled-popup/.test(e.code||'')?'Você fechou a confirmação do Google. Nada foi apagado.':'Não consegui confirmar que é você ('+(e.code||'erro')+'). Nada foi apagado.');return}
+    }
+    const inFam=S.auth==='in',fid=S.fid;let step='ler';
+    try{
+      // Lê a família de novo no servidor: outra pessoa pode ter mudado algo agora há pouco.
+      const d=inFam?(await F.getDocFromServer(F.doc(fs,'families/'+fid))).data():null;
+      const own=d&&d.ownerEmail===S.email;
+      if(own&&d.owner!==u.uid)throw {code:'app/owner'};
+      if(own&&mode==='leave')throw {code:'app/changed'};
+      if(own&&mode==='pass'&&!(d.parents||[]).includes(to))throw {code:'app/to'};
+      if(own&&mode==='all'&&(d.parents||[]).some(x=>!((S.fam||{}).parents||[]).includes(x)))throw {code:'app/changed'};
+      closeFamily();if(unsubMem){unsubMem();unsubMem=null}
+      S.auth='deleting';render();step='dados';
+      if(d){if(own&&mode==='all')await wipeFamily(fid,d);else await leaveFamily(fid,d,own?to:'')}
+      else await F.deleteDoc(F.doc(fs,'members/'+S.email)).catch(()=>{});
+      await F.deleteDoc(F.doc(fs,'requests/'+S.email)).catch(()=>{});
+      step='conta';await u.delete();
+      try{Object.keys(localStorage).filter(k=>k.startsWith('mesada.')).forEach(k=>localStorage.removeItem(k));
+        sessionStorage.setItem('mesada.excluida',!d?'A sua conta de entrada foi apagada.':own&&mode==='all'?'A sua conta e os dados da família foram apagados.':'A sua conta foi apagada. Os dados da família continuam com quem ficou.')}catch(e){}
+      // Apaga também a cópia guardada neste aparelho.
+      await Promise.race([F.terminate(fs).then(()=>F.clearIndexedDbPersistence(fs)),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});
+      location.replace(location.pathname);
+    }catch(e){
+      S.deleting=false;const c=e&&e.code;
+      S.delErr=c==='app/to'?'Essa pessoa ainda não está nesta família como pai ou mãe. Escolha outra. Nada foi apagado.':c==='app/changed'?'A família mudou agora há pouco. Confira e confirme de novo. Nada foi apagado.':c==='app/owner'?'Não consegui confirmar que esta conta criou a família. Escreva para o contato da Política de privacidade. Nada foi apagado.'
+        :step==='conta'?'Os dados foram apagados, mas falta a conta de entrada. Confirme mais uma vez para terminar.':step==='ler'?'Não consegui falar com o servidor. Nada foi apagado.':'A exclusão parou no meio ('+(c||'erro')+'). Confira a internet e confirme de novo para terminar.';
+      S.delKey=null;gate(u);render();
+    }
+  };
   const gate=u=>{
-    S.email=(u.email||'').toLowerCase();
+    S.email=(u.email||'').toLowerCase();S.provs=u.providerData.map(p=>p.providerId);
     if(unsubMem)return;
     S.auth='loading';render();
     unsubMem=db.doc('members/'+S.email).onSnapshot(s=>{
@@ -723,7 +841,10 @@ render();
       else{S.member=null;closeFamily();tryLegacy(u)}
     },e=>{S.auth='nofam';render()});
   };
+  try{S.gone=sessionStorage.getItem('mesada.excluida')||'';sessionStorage.removeItem('mesada.excluida')}catch(e){}
   AU.onAuthStateChanged(auth,u=>{
+    if(S.deleting)return;
+    if(u)S.gone='';
     if(!u){S.auth='out';render();return}
     gate(u);
   });

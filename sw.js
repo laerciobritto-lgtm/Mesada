@@ -1,7 +1,7 @@
 // Service worker: guarda o app para abrir sem internet.
 // Ao publicar uma nova versão, aumente o número abaixo.
-const VERSION = 'mesada-v9';
-const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest',
+const VERSION = 'mesada-v10';
+const SHELL = ['./', 'index.html', 'privacidade.html', 'excluir-conta.html', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg', 'icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
