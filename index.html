@@ -478,7 +478,7 @@ function authView(){
   if(S.auth==='denied')return '<div class="card" style="text-align:center"><h2>Sem acesso</h2><p>A conta <b>'+esc(S.email)+'</b> não tem acesso a estes dados. Peça para o pai ou a mãe conferir este e-mail em Ajustes › Família.</p><div class="row" style="justify-content:center"><button class="ghost" data-logout>Entrar com outra conta</button>'+(S.outOf?'<button class="ghost" data-godel>Excluir minha conta</button>':'')+'</div></div>';
   if(S.auth==='verify')return '<div class="card" style="text-align:center"><h2>Confirme seu e-mail</h2><p>Enviamos um link de confirmação para <b>'+esc(S.email)+'</b>. Abra o e-mail (veja também o spam), toque no link e volte aqui.</p><div class="row" style="justify-content:center"><button data-verified>Já confirmei</button><button class="ghost" data-resend>Reenviar e-mail</button><button class="ghost" data-logout>Sair</button></div>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+'</div>';
   return (S.gone?'<div class="card" role="status" style="text-align:center"><h2>Conta excluída</h2><p style="margin:0">'+esc(S.gone)+'</p></div>':'')
-   +'<div class="card" style="text-align:center;padding:28px 16px"><h2>'+(location.hash==='#excluir'?'Excluir minha conta':'Bem-vindo!')+'</h2><p>'+(location.hash==='#excluir'?'Entre com a conta que você quer excluir. Nada é apagado antes de você confirmar.':'Entre para ver as atividades e a mesada.')+'</p><button class="gbtn" data-login>'+GLOGO+'Entrar com Google</button><p class="note" style="margin:18px 0 8px">ou use qualquer e-mail</p><form id="fLog" style="max-width:340px;margin:0 auto;text-align:left"><label for="lgE">E-mail</label><input id="lgE" type="email" autocomplete="email" required><label for="lgS" style="margin-top:8px">Senha</label><input id="lgS" type="password" autocomplete="current-password" minlength="6" required><div class="row" style="margin-top:12px"><button>Entrar</button><button type="button" class="ghost" data-signup>Criar conta</button></div><button type="button" class="ghost" data-forgot style="margin-top:8px;border:0;padding-left:0">Esqueci a senha</button></form>'+(S.authErr?'<p class="note" style="margin-top:12px">'+esc(S.authErr)+'</p>':'')+LEGAL+'</div>';
+   +'<div class="card" style="text-align:center;padding:28px 16px"><h2>'+(location.hash==='#excluir'?'Excluir minha conta':'Bem-vindo!')+'</h2><p>'+(location.hash==='#excluir'?'Entre com a conta que você quer excluir. Nada é apagado antes de você confirmar.':'Entre para ver as atividades e a mesada.')+'</p><button class="gbtn" data-login>'+GLOGO+'Entrar com Google</button><p class="note" style="margin:18px 0 8px">ou use qualquer e-mail</p><form id="fLog" style="max-width:340px;margin:0 auto;text-align:left"><label for="lgE">E-mail</label><input id="lgE" type="email" autocomplete="email" required value="'+esc(S.loginEm||'')+'"><label for="lgS" style="margin-top:8px">Senha</label><input id="lgS" type="password" autocomplete="current-password" minlength="6" required>'+(S.authErr?'<p id="lgMsg" role="status" style="margin:12px 0 0">'+esc(S.authErr)+'</p>':'')+'<div class="row" style="margin-top:12px"><button>Entrar</button><button type="button" class="ghost" data-signup>Criar conta</button></div><button type="button" class="ghost" data-forgot style="margin-top:8px;border:0;padding-left:0">Esqueci a senha</button></form>'+LEGAL+'</div>';
 }
 function render(){
   header();
@@ -503,7 +503,7 @@ document.getElementById('kidbar').addEventListener('click',e=>{const t=e.target.
 V.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if('login'in t.dataset){S.login&&S.login();return}
-  if('signup'in t.dataset||'forgot'in t.dataset){const f=document.getElementById('fLog');if(!f.lgE.value.trim()||('signup'in t.dataset&&f.lgS.value.length<6)){S.authErr='signup'in t.dataset?'Preencha o e-mail e uma senha de pelo menos 6 letras ou números.':'Escreva seu e-mail no campo acima.';render();return}S.emailAuth&&S.emailAuth('signup'in t.dataset?'signup':'forgot',f.lgE.value.trim(),f.lgS.value);return}
+  if('signup'in t.dataset||'forgot'in t.dataset){const f=document.getElementById('fLog');S.loginEm=f.lgE.value.trim();if(!f.lgE.value.trim()||('signup'in t.dataset&&f.lgS.value.length<6)){S.authErr='signup'in t.dataset?'Preencha o e-mail e uma senha de pelo menos 6 letras ou números.':'Escreva seu e-mail no campo acima.';render();return}S.emailAuth&&S.emailAuth('signup'in t.dataset?'signup':'forgot',f.lgE.value.trim(),f.lgS.value);return}
   if('verified'in t.dataset){S.checkVerified&&S.checkVerified();return}
   if('resend'in t.dataset){S.resend&&S.resend();return}
   if(t.dataset.kid){S.openChild&&S.openChild(t.dataset.kid);return}
@@ -619,6 +619,7 @@ render();
   const app=A.initializeApp(C);
   let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
   const auth=AU.getAuth(app);
+  auth.languageCode='pt-BR'; // e-mails do Firebase (nova senha e confirmação) em português
   const wrapD=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
   // Caminhos curtos (activities/…, config/main) apontam para o filho aberto: families/{família}/children/{filho}/…
   const full=p=>!S.base?p:p==='config/main'?S.base:/^(activities|subjects|exams|checks|penalties|pending)\//.test(p)?S.base+'/'+p:p;
@@ -635,11 +636,11 @@ render();
   S.login=async()=>{S.authErr='';const pr=new AU.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
     try{await AU.signInWithPopup(auth,pr)}catch(e){if(/popup|operation-not-supported/.test(e.code||''))AU.signInWithRedirect(auth,pr);else if(e.code!=='auth/cancelled-popup-request'&&e.code!=='auth/popup-closed-by-user'){S.authErr='Não deu para entrar ('+(e.code||'erro')+').';render()}}};
   S.logout=()=>{AU.signOut(auth).then(()=>location.reload())};
-  const ERR={'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'Não existe conta com este e-mail. Toque em Criar conta.','auth/email-already-in-use':'Este e-mail já tem conta. Toque em Entrar (ou Esqueci a senha).','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'Este e-mail não parece válido.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.','auth/operation-not-allowed':'O login por e-mail ainda não foi ativado no Firebase.'};
+  const ERR={'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'Não existe conta com este e-mail. Toque em Criar conta.','auth/email-already-in-use':'Este e-mail já tem conta. Toque em Entrar (ou Esqueci a senha).','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'Este e-mail não parece válido.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.','auth/network-request-failed':'Sem internet. Confira a conexão e tente de novo.','auth/operation-not-allowed':'O login por e-mail ainda não foi ativado no Firebase.'};
   const msg=e=>ERR[e&&e.code]||'Não deu certo ('+((e&&e.code)||'erro')+').';
-  S.emailAuth=async(mode,em,pw)=>{S.authErr='';
+  S.emailAuth=async(mode,em,pw)=>{S.authErr='';S.loginEm=em;
     try{
-      if(mode==='forgot'){await AU.sendPasswordResetEmail(auth,em);S.authErr='Se existir uma conta com '+em+', enviamos um link para criar uma nova senha.';render();return}
+      if(mode==='forgot'){await AU.sendPasswordResetEmail(auth,em);S.authErr='Se existir uma conta com '+em+', o link para criar uma nova senha chega em alguns minutos. Veja também o spam. Se você entra com Google, use o botão Entrar com Google: não precisa de senha.';render();return}
       if(mode==='signup'){const c=await AU.createUserWithEmailAndPassword(auth,em,pw);await AU.sendEmailVerification(c.user);return}
       await AU.signInWithEmailAndPassword(auth,em,pw);
     }catch(e){S.authErr=msg(e);render()}};
