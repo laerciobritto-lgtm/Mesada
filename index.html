@@ -640,7 +640,7 @@ render();
   const msg=e=>ERR[e&&e.code]||'Não deu certo ('+((e&&e.code)||'erro')+').';
   S.emailAuth=async(mode,em,pw)=>{S.authErr='';S.loginEm=em;
     try{
-      if(mode==='forgot'){await AU.sendPasswordResetEmail(auth,em);S.authErr='Se existir uma conta com '+em+', o link para criar uma nova senha chega em alguns minutos. Veja também o spam. Se você entra com Google, use o botão Entrar com Google: não precisa de senha.';render();return}
+      if(mode==='forgot'){await AU.sendPasswordResetEmail(auth,em);S.authErr='Se existir uma conta com '+em+', o link para criar uma nova senha chega em alguns minutos. Veja também o spam. Se o e-mail estiver no spam, marque como Não é spam. Se o link não abrir, copie e cole no navegador. Se você entra com Google, use o botão Entrar com Google: não precisa de senha.';render();return}
       if(mode==='signup'){const c=await AU.createUserWithEmailAndPassword(auth,em,pw);await AU.sendEmailVerification(c.user);return}
       await AU.signInWithEmailAndPassword(auth,em,pw);
     }catch(e){S.authErr=msg(e);render()}};
